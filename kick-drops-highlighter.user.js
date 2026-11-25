@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Kick Drops Highlighter + Keywords (Full + i18n)
 // @namespace    http://tampermonkey.net/
-// @version      1.3.35
+// @version      1.3.36
 // @description  Drops panel for Kick. Kick hands you a wall of campaigns with no way to say which games you care about, and never tells you how much watch time a drop still needs — only a bar that says it is in progress. This outlines the ones your keywords match on the page itself and puts the exact time left on every card, daily chest included. Its queries only read; claiming is optional and ships off. The rest is in "Script Information" and in the repository. 16 languages.
 // @icon         data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAADAAAAAwCAYAAABXAvmHAAAAAXNSR0IArs4c6QAAAERlWElmTU0AKgAAAAgAAYdpAAQAAAABAAAAGgAAAAAAA6ABAAMAAAABAAEAAKACAAQAAAABAAAAMKADAAQAAAABAAAAMAAAAADbN2wMAAACDklEQVRoBWNkYGD4D8RDFjANWZdDHT7qgYGOQRZcDuBRZWZg5SUtgj7f/MPw5yvuLMXCzcjAq47TSqxO+f7iL8OPZ/+wyoEEGYEYq4022wUZxF3ZcWrEJnHA9i3D2+O/sUmBxYTMWRkcjwrjlMcmcb3lC8O1hi/YpMBipAUxTmMGTmLIe4C0BEliQDOxAtMoMyiVQgATG4INE6OUpqkHDKbwMygmc1LqRrz6h3wSGvUA3vilgyRV84BmLQ/DzzeISkfInI3mXqCqB8TdSKv4qOG70TxAjVCkxAyqJiFKHALT+2zjD4bP1//CuAxvDv+Cs7ExBp0HHq/8wfBk1Q9sbsUqNpoHsAYLHQUHNgkBeyLI9QbI3/9+kub7AfXAny//GbZIviLNxWiqR/MAWoDQnTvkY2BA8wALDyODz3MxlFg7l/GJAVSZEQsG1AOgMRF2UdREwERiexBVN7HeHkTqhrwHBjYJYYlJ2XAOBgE94HAGFLza/5Ph1V7cDbpB5wEpfw4GBn+Y84E185//eD0w5JPQkPcAVZPQy10/URpnoE49jzIzIj3QgEVVD1xv/oIyOm00kx/ogdGRObzxNuTzwJD3AFXzAHpcX8j5yHAx/xNcWNCUlcF+vxCcTw0GTT3wDzTb9Bsxg/XvF4JNDceDzBjySWjIewDnLOWQn2alVhqltTlDPgmNeoDWSYSQ+QBtb3EIrd4ykAAAAABJRU5ErkJggg==
 // @match        https://kick.com/drops/*
@@ -19,7 +19,7 @@
 
 (function () {
     "use strict";
-    const SCRIPT_VERSION = "1.3.35";
+    const SCRIPT_VERSION = "1.3.36";
     console.log("Kick Drops Highlighter cargado (document-start). Version:", SCRIPT_VERSION);
 
     // ==== =========================================
@@ -83,6 +83,22 @@
     // no se guarda y no se compone la URL a mano —la pide la propia pagina al abrir el
     // modal del cofre y esto solo mira el cuerpo, que es un numero suelto—. Es la misma
     // promesa que ya hace la ficha del script sobre los datos de la cuenta.
+    //
+    // KICK LA CAMBIO DE SITIO Y DE FORMA (visto el 2026-11-24, la racha dejo de salir).
+    // Ahora es `/api/v1/gamification/streak?window_size=7` —sin id en el camino— y la
+    // pide la pagina AL CARGAR, no solo al abrir el cofre. Contesta:
+    //
+    //   { data: { current_streak: 64,
+    //             recharge: { balance, gap, unavailable_reason },
+    //             window: { start, end, cells: [{ status, streak_number }],
+    //                       previous_cells: [...] } },
+    //     message: "success" }
+    //
+    // (medido en la cache de React Query de la pagina, clave
+    // `["Gamification","getSelfStreakDetails",<id>,{window_size:7}]`). El numero es
+    // `current_streak`. Se siguen aceptando la ruta y el campo viejos, por lo mismo que
+    // las dos generaciones de clases (ver CLS_SURFACE): no se sabe si el cambio llega a
+    // todas las cuentas a la vez.
     let _kickStreakDays = null;
     let _onStreakReady = null;
 
@@ -523,13 +539,22 @@
                     }
                 }).catch(() => { });
             }
-            // La racha. La pide la propia pagina al abrir el modal del cofre, asi que
-            // aqui no se compone ninguna URL: se reconoce la que pasa y se lee su cuerpo.
-            // El `<id>` del camino se acepta como comodin y no se captura (ver arriba).
-            if (isKick && /^\/api\/v1\/gamification\/users\/[^/]+\/streak$/
+            // La racha. La pide la propia pagina —al cargar desde el 2026-11-24; antes
+            // solo al abrir el modal del cofre—, asi que aqui no se compone ninguna URL:
+            // se reconoce la que pasa y se lee su cuerpo. Las dos rutas (ver arriba); el
+            // `<id>` de la vieja se acepta como comodin y no se captura.
+            if (isKick && /^\/api\/v1\/gamification\/(?:users\/[^/]+\/)?streak$/
                     .test(new URL(url, location.href).pathname)) {
                 response.clone().json().then(data => {
-                    const dias = Number(data && data.data && data.data.length_days);
+                    const d = data && data.data;
+                    // `current_streak` es el campo de hoy y `length_days` el de la ruta
+                    // vieja. Se pregunta por PRESENCIA y no con `||`: una racha de 0 es
+                    // un dato (la que se perdio) y no debe caer al otro campo.
+                    const bruto = d && (d.current_streak !== undefined ? d.current_streak : d.length_days);
+                    // Sin campo no hay dato: `Number(undefined)` y `Number(null)` no
+                    // pueden colarse como una racha de NaN o de 0.
+                    if (bruto === undefined || bruto === null) return;
+                    const dias = Number(bruto);
                     // Un 0 es una racha de verdad —la que se perdio—, asi que la guarda
                     // es por finitud y no por verdad.
                     if (!Number.isFinite(dias) || dias < 0) return;
@@ -2193,10 +2218,20 @@
         // Si un rediseño cambia esas clases esto devuelve lista vacia, el cruce no
         // ocurre y el panel se queda como estaba: la degradacion es hacia el
         // duplicado, nunca hacia esconder una campaña que si habria que mostrar.
+        //
+        // Y ESO PASO EL 2026-11-24, por la ETIQUETA y no por la clase: Kick renumero
+        // los encabezados de la tarjeta —el juego sigue en <h2>, la sub-campaña bajo a
+        // <h3 class="text-sm font-bold"> y «Recompensas disponibles» a <h4>—. Con solo
+        // el `h2` esto devolvia lista vacia y «Return Of The King» salio DOS veces en
+        // abiertos: es la unica campaña de ese dia cuyo estudio se llama igual que el
+        // juego, asi que su fila se titula «Return Of The King» a secas (ver
+        // _studioTextOf) mientras la API la llama «Return Of The King - Return Of The
+        // King», y el titulo no las cruza; solo las cruzaba esto. Se aceptan las dos
+        // generaciones, como los tokens de clase (ver CLS_SURFACE).
         function _subCampaignNamesOf(node) {
             if (!node || !node.querySelectorAll) return [];
             const out = [];
-            for (const h of node.querySelectorAll('h2.text-sm.font-bold')) {
+            for (const h of node.querySelectorAll('h2.text-sm.font-bold, h3.text-sm.font-bold')) {
                 const name = _collapse(h.textContent);
                 if (name && out.indexOf(name) === -1) out.push(name);
             }
@@ -4549,7 +4584,8 @@
         // sacarte.
         //
         // Las tres cosas salen de tres fuentes distintas, y conviene no mezclarlas:
-        //   · los DIAS, de `/gamification/users/<id>/streak` (ver _kickStreakDays);
+        //   · los DIAS, de `/gamification/streak` —antes `/gamification/users/<id>/streak`—
+        //     (ver _kickStreakDays);
         //   · el REINICIO, de `window.ends_at` del reto, que es el mismo instante que Kick
         //     escribe en su modal (verificado el 2026-08-11, ver KICK_CHALLENGES_URL);
         //   · y A SALVO, del `status` del reto.
@@ -4600,6 +4636,10 @@
         // has abierto hoy no hay nada que interceptar. La alternativa era componer la URL
         // nosotros, y eso obliga a conocer tu id de cuenta; se descarto por eso y no por
         // dificultad (decision del 2026-09-22).
+        //
+        // Desde el 2026-11-24 la pagina la pide tambien al cargar (ver _kickStreakDays),
+        // asi que este camino pasa a ser el RESPALDO: casi siempre el numero ya llego
+        // solo y la fila no llega a ser pulsable. Se queda para cuando no sea asi.
         //
         // Es la unica cosa de todo el script que abre una ventana, asi que va con tres
         // frenos:
@@ -5853,6 +5893,12 @@
                 _guardarRacha(_kickStreakDays);
                 renderNotificationsTab();
             };
+            // Y LA QUE YA LLEGO. Desde que la pagina pide la racha al cargar (ver
+            // _kickStreakDays), la respuesta puede pasar por el interceptor antes de que
+            // exista el panel, y entonces no habia callback que la guardara: se pintaba
+            // en esta pagina —`_rachaDias` lee la variable— pero no quedaba guardada
+            // para las que no la piden. Se hace por el mismo camino, sin duplicarlo.
+            if (Number.isFinite(_kickStreakDays)) setTimeout(() => _onStreakReady(), 0);
             _ensureChallenges();
 
             body.appendChild(tabContent);
@@ -8723,11 +8769,14 @@
         // borde primero para no subir de mas y acabar leyendo "Rust". El respaldo
         // generico [class*="font-bold"] dentro de la tarjeta da su <h2>, que es el
         // nombre de la sub-campaña; `.text-base.font-bold` es el del DOM viejo.
+        // Desde el 2026-11-24 ese nombre es un <h3> (ver _subCampaignNamesOf): va
+        // detras del `h2` porque en la generacion anterior no existia ningun <h3>.
         function _findCampaignNameForKickLi(li) {
             const container = li.closest(SEL_CARD_BORDER) || li.closest(SEL_SURFACE);
             if (!container) return '';
             const nameEl = container.querySelector('.text-base.font-bold') ||
                 container.querySelector('h2.font-bold') ||
+                container.querySelector('h3.font-bold') ||
                 container.querySelector('[class*="font-bold"]');
             return nameEl ? nameEl.textContent.trim() : '';
         }
@@ -8822,8 +8871,13 @@
                     // El bloque es el padre del <ul> SOLO si de verdad lleva el encabezado
                     // dentro: asi, si Kick cambia el anidamiento, se esconde la fila a secas
                     // en vez de subir un nivel a ciegas y llevarse media tarjeta.
+                    //
+                    // Ese encabezado era un <h2> y desde el 2026-11-24 es un <h4> (ver
+                    // _subCampaignNamesOf). Sin el `h4` se escondia solo la fila y
+                    // «Recompensas disponibles» se quedaba encima de un hueco. El <h3>
+                    // NO entra: es el nombre de la sub-campaña, que se queda a la vista.
                     const parent = list.parentElement;
-                    const block = (parent && parent !== card && parent.querySelector('h2')) ? parent : list;
+                    const block = (parent && parent !== card && parent.querySelector('h2, h4')) ? parent : list;
                     if (block.dataset.kickHidden) continue;
                     block.dataset.kickHidden = '1';
                     block.style.display = 'none';

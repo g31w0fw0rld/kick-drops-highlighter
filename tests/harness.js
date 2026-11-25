@@ -135,7 +135,7 @@ function page({ url, panels, cofre }) {
 // que se ve al volver a reclamados: el script ya corrio y el panel todavia no estaba, asi
 // que la rejilla no tenia de donde colgarse. Sin esto no hay forma de distinguir "no se
 // pinta nunca" de "se pinta cuando puede".
-async function run({ url, panels, waitMs = 6000, apiCampaigns = null, progress = null, progressMs = 0, challenges = null, challengesRefetch = null, seed = {}, lateHtml = null, lateMs = 4000, snapAt = {}, clickPaneCard = null, clickPaneCards = null, navigateTo = null, addKeyword = null, hover = null, clickDrop = null, casilla = null, cofre = null, clickCofre = null, clickTarjetaCofre = null, clickMedidor = null, dejarAbierta = false, dialogo = null, dialogoMs = 3000, dialogoFueraMs = null, dialogoRadix = false, dialogoEn = null, quitar = null, canalesApi = null, canalesApiCompleto = null, listados = null, intervaloManual = null, cofreModal = null, clickBanda = null }) {
+async function run({ url, panels, waitMs = 6000, apiCampaigns = null, progress = null, progressMs = 0, challenges = null, challengesRefetch = null, seed = {}, lateHtml = null, lateMs = 4000, snapAt = {}, clickPaneCard = null, clickPaneCards = null, navigateTo = null, addKeyword = null, hover = null, clickDrop = null, casilla = null, cofre = null, clickCofre = null, clickTarjetaCofre = null, clickMedidor = null, dejarAbierta = false, dialogo = null, dialogoMs = 3000, dialogoFueraMs = null, dialogoRadix = false, dialogoEn = null, quitar = null, canalesApi = null, canalesApiCompleto = null, listados = null, intervaloManual = null, cofreModal = null, clickBanda = null, racha = null }) {
     // El reloj de `botonesPulsadosEn` y `retosPedidosEn`.
     const t0 = Date.now();
     const vc = new VirtualConsole();
@@ -235,6 +235,12 @@ async function run({ url, panels, waitMs = 6000, apiCampaigns = null, progress =
             const resp = tabla && slug in tabla ? tabla[slug] : 404;
             const ok = typeof resp !== 'number';
             return { ok, status: ok ? 200 : resp, clone() { return this; }, json: async () => resp };
+        }
+        // La racha, con el cuerpo TAL CUAL lo da Kick —no envuelto en `{ data }` como el
+        // resto, porque sus dos formas (la vieja con `length_days` y la de 2026-11 con
+        // `current_streak`) se distinguen justo ahi dentro—. Ver `racha` mas abajo.
+        if (racha && /\/api\/v1\/gamification\/(?:users\/[^/]+\/)?streak(?:\?|$)/.test(href)) {
+            return { ok: true, status: 200, clone() { return this; }, json: async () => racha.cuerpo };
         }
         const isProgress = href.includes('/api/v1/drops/progress');
         const isChallenges = href.includes('/api/v1/gamification/challenges');
@@ -360,6 +366,16 @@ async function run({ url, panels, waitMs = 6000, apiCampaigns = null, progress =
     if (challenges) {
         w.fetch('https://web.kick.com/api/v1/gamification/challenges',
             { headers: { Authorization: 'Bearer test' } });
+    }
+    // Y la racha, que la pagina pide sola desde el 2026-11 (al cargar, con
+    // `?window_size=7`); antes solo al abrir el cofre y por `/users/<id>/streak`.
+    // `racha`: { url, cuerpo, ms } — `ms` 0 es «antes de que exista el panel», que es lo
+    // que pasa en el navegador al cargar; un `ms` mayor la hace llegar con el panel ya
+    // montado. Se reproduce la peticion, no se inyecta el dato: lo que se prueba es el
+    // interceptor.
+    if (racha) {
+        const pedirRacha = () => w.fetch(racha.url, { headers: { Authorization: 'Bearer test' } });
+        if (racha.ms > 0) setTimeout(pedirRacha, racha.ms); else pedirRacha();
     }
     w.document.dispatchEvent(new w.Event('DOMContentLoaded'));
     // El unico `load` que ve el script (ver el comentario largo de arriba): el de jsdom
@@ -1094,7 +1110,9 @@ async function run({ url, panels, waitMs = 6000, apiCampaigns = null, progress =
                 // lo que se queda: con todas las baldosas fuera desaparece «Available
                 // rewards» —su titulo y su fila— pero el nombre del juego y el de la
                 // sub-campaña siguen ahi, que es lo que se decidio el 2026-08-22.
-                encabezados: Array.from(d.querySelectorAll('main h2')).map(h => {
+                // Con `h3` y `h4` desde el 2026-11-24: Kick bajo la sub-campaña a <h3> y
+                // «Recompensas disponibles» a <h4> (el juego sigue en <h2>).
+                encabezados: Array.from(d.querySelectorAll('main h2, main h3, main h4')).map(h => {
                     let visible = true;
                     for (let e = h; e && e !== d.body; e = e.parentElement) {
                         if (e.style && e.style.display === 'none') { visible = false; break; }
