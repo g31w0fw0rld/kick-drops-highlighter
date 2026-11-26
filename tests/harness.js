@@ -135,7 +135,7 @@ function page({ url, panels, cofre }) {
 // que se ve al volver a reclamados: el script ya corrio y el panel todavia no estaba, asi
 // que la rejilla no tenia de donde colgarse. Sin esto no hay forma de distinguir "no se
 // pinta nunca" de "se pinta cuando puede".
-async function run({ url, panels, waitMs = 6000, apiCampaigns = null, progress = null, progressMs = 0, challenges = null, challengesRefetch = null, seed = {}, lateHtml = null, lateMs = 4000, snapAt = {}, clickPaneCard = null, clickPaneCards = null, navigateTo = null, addKeyword = null, hover = null, clickDrop = null, casilla = null, cofre = null, clickCofre = null, clickTarjetaCofre = null, clickMedidor = null, dejarAbierta = false, dialogo = null, dialogoMs = 3000, dialogoFueraMs = null, dialogoRadix = false, dialogoEn = null, quitar = null, canalesApi = null, canalesApiCompleto = null, listados = null, intervaloManual = null, cofreModal = null, clickBanda = null, racha = null }) {
+async function run({ url, panels, waitMs = 6000, apiCampaigns = null, progress = null, progressMs = 0, challenges = null, challengesRefetch = null, seed = {}, lateHtml = null, lateMs = 4000, snapAt = {}, clickPaneCard = null, clickPaneCards = null, navigateTo = null, addKeyword = null, hover = null, clickDrop = null, casilla = null, cofre = null, clickCofre = null, clickTarjetaCofre = null, clickMedidor = null, dejarAbierta = false, dialogo = null, dialogoMs = 3000, dialogoFueraMs = null, dialogoRadix = false, dialogoEn = null, quitar = null, canalesApi = null, canalesApiCompleto = null, listados = null, intervaloManual = null, cofreModal = null, clickBanda = null, racha = null, cajas = null }) {
     // El reloj de `botonesPulsadosEn` y `retosPedidosEn`.
     const t0 = Date.now();
     const vc = new VirtualConsole();
@@ -169,8 +169,31 @@ async function run({ url, panels, waitMs = 6000, apiCampaigns = null, progress =
     // guardado ya no vale, asi que servir el mismo de antes no probaria nada.
     // Cuando se pide, en ms desde el arranque (ver `botonesPulsadosEn`).
     const retosPedidosEn = [];
+    // `cajas` contesta a las dos rutas de las recompensas «en caja» (2026-11-26): lo que
+    // suelta un cofre queda en `/v1/rewards/boxed` hasta que alguien lo da por visto con
+    // `POST /v1/rewards/mark-unboxed`, que es lo que hace /drops/rewards al desembalarlo.
+    // { boxed: [ … ] | (n) => [ … ], marcar: 200 } — `boxed` como funcion recibe cuantas
+    // veces se ha pedido ya (empezando en 1), para simular la caja que llega tarde.
+    // Lo que el script pide se apunta en `cajasPedidas` (cuantas lecturas) y
+    // `desembalados` (el cuerpo de cada POST, ya parseado).
+    let cajasPedidas = 0;
+    const desembalados = [];
     w.GM_xmlhttpRequest = (opts) => {
         const u = String((opts && opts.url) || '');
+        if (cajas && u.includes('/api/v1/rewards/boxed')) {
+            cajasPedidas++;
+            const lista = typeof cajas.boxed === 'function' ? cajas.boxed(cajasPedidas) : (cajas.boxed || []);
+            setTimeout(() => { if (opts.onload) opts.onload({ status: 200, responseText: JSON.stringify({ data: { rewards: lista }, message: 'success' }) }); }, 10);
+            return;
+        }
+        if (cajas && u.includes('/api/v1/rewards/mark-unboxed')) {
+            let cuerpo = null;
+            try { cuerpo = JSON.parse(opts.data); } catch (e) { cuerpo = { crudo: String(opts.data) }; }
+            desembalados.push({ metodo: opts.method, cuerpo, tipo: (opts.headers || {})['Content-Type'] || '' });
+            const status = cajas.marcar || 200;
+            setTimeout(() => { if (opts.onload) opts.onload({ status, responseText: '{"message":"success"}' }); }, 10);
+            return;
+        }
         if (!u.includes('/api/v1/gamification/challenges')) return;
         retosPedidosEn.push(Date.now() - t0);
         const payload = challengesRefetch || challenges;
@@ -1057,6 +1080,8 @@ async function run({ url, panels, waitMs = 6000, apiCampaigns = null, progress =
                 botonesPulsados,
                 botonesPulsadosEn,
                 retosPedidosEn,
+                cajasPedidas,
+                desembalados,
                 paneles: d.querySelectorAll("#kick-drops-panel").length,
                 // El foco del panel al llegar desde una tarjeta (2026-10-02): que tarjetas
                 // quedaron marcadas y que solapa se ve. El desplazamiento no se puede
