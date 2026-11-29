@@ -127,12 +127,13 @@ const esTicket = x => /^LGPC - Ticket #/.test(x.nombre);
     }
 
     // La marca de coste en la tarjeta de la pagina: lo mas caro que queda, por campaña.
-    // En WoW es el emblema (49h 54m), no el emote; CS2 no lleva, que ya no le queda nada.
+    // En WoW es el emblema (49h 54m, que desde el 2026-11-29 se escribe «2d 1h 54m»), no
+    // el emote; CS2 no lleva, que ya no le queda nada.
     const marcas = (a.pageMarks || []).map(m => String(m).trim());
     const coste = marcas.filter(m => m.startsWith('⏱'));
     if (coste.length !== 2) fallos.push(`se esperaban 2 marcas ⏱ (WoW y Minecraft) y hay: ${JSON.stringify(coste)}`);
-    if (!coste.includes('⏱ 49h 54m')) fallos.push(`WoW deberia marcar «⏱ 49h 54m» (su emblema): ${JSON.stringify(coste)}`);
-    if (!coste.includes('⏱ 24h 59m')) fallos.push(`Minecraft deberia marcar «⏱ 24h 59m»: ${JSON.stringify(coste)}`);
+    if (!coste.includes('⏱ 2d 1h 54m')) fallos.push(`WoW deberia marcar «⏱ 2d 1h 54m» (su emblema): ${JSON.stringify(coste)}`);
+    if (!coste.includes('⏱ 1d 59m')) fallos.push(`Minecraft deberia marcar «⏱ 1d 59m»: ${JSON.stringify(coste)}`);
 
     // El panel: las tres, con el titulo compuesto y cada recompensa con su coste.
     const tarjeta = t => (a.active || []).find(c => c.title === t);
@@ -183,7 +184,7 @@ const esTicket = x => /^LGPC - Ticket #/.test(x.nombre);
     console.log(JSON.stringify({ sinApi: c.tip.casos, modal: c.modal }, null, 2));
 
     const tipDe = sel => (c.tip.casos || []).find(x => x.sel === sel);
-    [[EMOTE, 'Tiempo restante: 24h 54m'], [BADGE, 'Tiempo restante: 49h 54m'], [NUTRIA, 'Tiempo restante: 24h 59m']]
+    [[EMOTE, 'Tiempo restante: 1d 54m'], [BADGE, 'Tiempo restante: 2d 1h 54m'], [NUTRIA, 'Tiempo restante: 1d 59m']]
         .forEach(([n, esperado]) => {
             const t = tipDe(li(n));
             if (!t || !t.visible) fallos.push(`sin API: no salio el aviso sobre "${n}"`);

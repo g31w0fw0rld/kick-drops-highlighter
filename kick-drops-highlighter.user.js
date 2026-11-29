@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Kick Drops Highlighter + Keywords (Full + i18n)
 // @namespace    http://tampermonkey.net/
-// @version      1.3.37
+// @version      1.3.38
 // @description  Drops panel for Kick. Kick hands you a wall of campaigns with no way to say which games you care about, and never tells you how much watch time a drop still needs — only a bar that says it is in progress. This outlines the ones your keywords match on the page itself and puts the exact time left on every card, daily chest included. It only reads unless you turn on claiming, which ships off. The rest is in "Script Information" and in the repository. 16 languages.
 // @icon         data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAADAAAAAwCAYAAABXAvmHAAAAAXNSR0IArs4c6QAAAERlWElmTU0AKgAAAAgAAYdpAAQAAAABAAAAGgAAAAAAA6ABAAMAAAABAAEAAKACAAQAAAABAAAAMKADAAQAAAABAAAAMAAAAADbN2wMAAACDklEQVRoBWNkYGD4D8RDFjANWZdDHT7qgYGOQRZcDuBRZWZg5SUtgj7f/MPw5yvuLMXCzcjAq47TSqxO+f7iL8OPZ/+wyoEEGYEYq4022wUZxF3ZcWrEJnHA9i3D2+O/sUmBxYTMWRkcjwrjlMcmcb3lC8O1hi/YpMBipAUxTmMGTmLIe4C0BEliQDOxAtMoMyiVQgATG4INE6OUpqkHDKbwMygmc1LqRrz6h3wSGvUA3vilgyRV84BmLQ/DzzeISkfInI3mXqCqB8TdSKv4qOG70TxAjVCkxAyqJiFKHALT+2zjD4bP1//CuAxvDv+Cs7ExBp0HHq/8wfBk1Q9sbsUqNpoHsAYLHQUHNgkBeyLI9QbI3/9+kub7AfXAny//GbZIviLNxWiqR/MAWoDQnTvkY2BA8wALDyODz3MxlFg7l/GJAVSZEQsG1AOgMRF2UdREwERiexBVN7HeHkTqhrwHBjYJYYlJ2XAOBgE94HAGFLza/5Ph1V7cDbpB5wEpfw4GBn+Y84E185//eD0w5JPQkPcAVZPQy10/URpnoE49jzIzIj3QgEVVD1xv/oIyOm00kx/ogdGRObzxNuTzwJD3AFXzAHpcX8j5yHAx/xNcWNCUlcF+vxCcTw0GTT3wDzTb9Bsxg/XvF4JNDceDzBjySWjIewDnLOWQn2alVhqltTlDPgmNeoDWSYSQ+QBtb3EIrd4ykAAAAABJRU5ErkJggg==
 // @match        https://kick.com/drops/*
@@ -19,7 +19,7 @@
 
 (function () {
     "use strict";
-    const SCRIPT_VERSION = "1.3.37";
+    const SCRIPT_VERSION = "1.3.38";
     console.log("Kick Drops Highlighter cargado (document-start). Version:", SCRIPT_VERSION);
 
     // ==== =========================================
@@ -3430,10 +3430,17 @@
         // Cuenta atras gruesa: para un cierre no importan los minutos salvo en la
         // ultima hora. formatHoursMinutes() sigue siendo la de los tiempos de
         // visualizacion, donde el minuto si cuenta.
+        //
+        // Desde 24 h tambien con dias, por la misma razon que formatHoursMinutes() y
+        // porque van en la misma linea: «cierra en 63 h · te faltan 1d 11h» obligaba a
+        // pasar una de las dos a la unidad de la otra para compararlas.
         function _formatCountdown(totalMinutes) {
             const m = Math.max(0, Math.round(totalMinutes));
             if (m < 60) return `${m} min`;
-            return `${Math.floor(m / 60)} h`;
+            const h = Math.floor(m / 60);
+            if (h < 24) return `${h} h`;
+            const d = Math.floor(h / 24);
+            return h % 24 ? `${d} d ${h % 24} h` : `${d} d`;
         }
 
         // Minutos ya vistos de la sub-campaña que reparte esta reward. Devuelve null
@@ -3482,8 +3489,11 @@
             let minNeeded = null;
             let unclaimed = 0;
             for (const d of pending) {
-                if (_isDropEarned(d) === true) unclaimed++;
+                // El 🎁 tambien solo de lo que cierra en este plazo: lo ganado de una
+                // campaña que cierra dentro de un mes no se pierde en estas horas, y
+                // contarlo al lado de «cierra en 4 h» dice justo eso.
                 if (Date.parse(d.ends_at) !== deadline) continue;
+                if (_isDropEarned(d) === true) unclaimed++;
                 const watched = _watchedMinutesFor(d);
                 if (watched === null) continue;
                 const rest = Math.max(0, (Number(d.minutes) || 0) - watched);
@@ -8714,13 +8724,25 @@
             }
         }
 
+        // Desde 24 h, con DIAS: «157h 22m» obligaba a dividir de cabeza, y pasa a
+        // «6d 13h 22m». Pedido el 2026-11-29 para el modal del drop en curso; va aqui y
+        // no solo alli porque el tooltip, el «te faltan» y la ⏱ dicen la misma cifra, y
+        // un dato escrito de dos formas acaba pareciendo dos datos.
+        //
+        // Solo `d`, sin semanas ni años, y es a proposito: d/h/m se leen igual en los 16
+        // idiomas —h y m ya iban sin traducir a ninguno—, mientras que una semana pediria
+        // su letra en cada idioma (w, sem, Wo., нед…). Y un año de visualizacion no lo
+        // pide ningun drop. Las partes a cero se callan: «1d», «2d 5m».
         function formatHoursMinutes(totalMinutes) {
             const m = Math.max(0, Math.round(totalMinutes));
-            const h = Math.floor(m / 60);
+            const d = Math.floor(m / 1440);
+            const h = Math.floor((m % 1440) / 60);
             const mm = m % 60;
-            if (h <= 0) return `${mm}m`;
-            if (mm <= 0) return `${h}h`;
-            return `${h}h ${mm}m`;
+            const partes = [];
+            if (d > 0) partes.push(`${d}d`);
+            if (h > 0) partes.push(`${h}h`);
+            if (mm > 0 || partes.length === 0) partes.push(`${mm}m`);
+            return partes.join(' ');
         }
 
         // Lee el tiempo que muestra el LI y dice QUE tiempo es. Kick usa dos formatos

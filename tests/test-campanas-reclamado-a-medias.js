@@ -87,10 +87,11 @@ const busca = (r, n) => (r.recompensas || []).find(x => x.nombre === n);
     if (grupos.length !== 1) fallos.push(`se esperaba 1 grupo de juego marcado y hay ${grupos.length}`);
     else if (grupos[0].display === 'none') fallos.push('se escondio el grupo de juego');
 
-    // Lo mas caro que queda es el de 35 h: 2100 − 418 = 1682 = 28h 2m.
+    // Lo mas caro que queda es el de 35 h: 2100 − 418 = 1682 = 28h 2m, que desde el
+    // 2026-11-29 se escribe con dias: «1d 4h 2m».
     const coste = (a.pageMarks || []).map(m => String(m).trim()).filter(m => m.startsWith('⏱'));
-    if (JSON.stringify(coste) !== JSON.stringify(['⏱ 28h 2m'])) {
-        fallos.push(`la marca de coste deberia ser «⏱ 28h 2m» (el ticket de 35 h): ${JSON.stringify(coste)}`);
+    if (JSON.stringify(coste) !== JSON.stringify(['⏱ 1d 4h 2m'])) {
+        fallos.push(`la marca de coste deberia ser «⏱ 1d 4h 2m» (el ticket de 35 h): ${JSON.stringify(coste)}`);
     }
 
     const tarjeta = (a.active || []).find(c => c.title === 'Counter-Strike 2 - Starladder LTD');
@@ -129,7 +130,7 @@ const busca = (r, n) => (r.recompensas || []).find(x => x.nombre === n);
 
     console.log(JSON.stringify({ sinApi: (c.tip.casos || []).map(x => [x.sel, x.texto]), modal: c.modal }, null, 2));
 
-    const esperado = { 10: '3h 3m', 15: '8h 2m', 20: '13h 3m', 25: '18h 2m', 30: '23h 2m', 35: '28h 2m' };
+    const esperado = { 10: '3h 3m', 15: '8h 2m', 20: '13h 3m', 25: '18h 2m', 30: '23h 2m', 35: '1d 4h 2m' };
     EN_CURSO.forEach(h => {
         const t = (c.tip.casos || []).find(x => x.sel === li(h));
         const debe = `Tiempo restante: ${esperado[h]}`;
