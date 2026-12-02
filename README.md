@@ -345,6 +345,12 @@ Userscript that classifies and highlights drops/campaigns on Kick based on your 
 
 **ES:** tus keywords y ajustes se guardan solo en tu navegador, en el almacenamiento del gestor de userscripts (keywords, notificaciones ya mostradas y preferencias del panel). Las consultas de drops y de progreso van **únicamente a la API de Kick** (`web.kick.com`, el único host declarado en `@connect`) y son de **solo lectura** —un `GET` al endpoint de progreso y otro al de retos diarios, nunca una escritura— reusando tu propia sesión (el estado en vivo de los canales participantes es un `GET` al listado de directos del juego en `web.kick.com/api/v1/livestreams`, con tu sesión como las consultas de drops, o, si no, a `kick.com/api/v2/channels/<slug>/livestream`, de mismo origen y sin token —el canal completo solo si esa cambiara de forma—): el script toma la cabecera `Authorization` de las peticiones que la propia página hace a Kick, la mantiene **solo en memoria** —nunca la escribe en disco— y solo la captura cuando la URL resuelve a `kick.com`, nunca de peticiones a terceros. **Los avisos no salen de la página** —no hay notificaciones de escritorio, así que nunca se pide permiso—. No hay terceros involucrados y no se envía nada al autor del script.
 
+## Code notes / Notas del código
+
+**EN:** the long comments explaining why the code does what it does —what was measured on the site, and when— live in [NOTAS-DEL-CODIGO.md](NOTAS-DEL-CODIGO.md) (in Spanish), so the script stays well under OpenUserJS's 1 MiB limit. The code points to each one with «Más en NOTAS-DEL-CODIGO.md, nota N».
+
+**ES:** los comentarios largos que explican por qué el código hace lo que hace —qué se midió en el sitio, y cuándo— están en [NOTAS-DEL-CODIGO.md](NOTAS-DEL-CODIGO.md), para que el script quede holgado bajo el límite de 1 MiB de OpenUserJS. El código remite a cada uno con «Más en NOTAS-DEL-CODIGO.md, nota N».
+
 ## Support / Apoyar
 
 This is part of something I'm building to grow. If it helps you and you'd like to support it, you can tip me on **[Ko-fi](https://ko-fi.com/g31w0fw0rld)** —only if you want—; and if a cause needs it more than I do, help that one instead.
