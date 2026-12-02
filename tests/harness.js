@@ -1017,9 +1017,14 @@ async function run({ url, panels, waitMs = 6000, apiCampaigns = null, progress =
             // queden, asi que apuntarlo seria apuntar a la prosa.
             const medidor = (() => {
                 const el = d.querySelector('#kick-drops-notifs-pane [data-streak-meter]');
-                if (!el) return { existe: false, texto: null, galones: null, pide: false };
+                if (!el) return { existe: false, texto: null, galones: null, pide: false, recargas: null, recargasTitulo: null };
                 const pips = el.querySelector('[data-streak-pips]');
+                // El rayo de las recargas (2026-12-01): la cifra que lleva y su aviso. `null`
+                // es «no se pinta», que no es lo mismo que un 0.
+                const rayo = el.querySelector('[data-streak-recharges]');
                 return {
+                    recargas: rayo ? rayo.getAttribute('data-streak-recharges') : null,
+                    recargasTitulo: rayo ? (rayo.getAttribute('title') || '') : null,
                     existe: true,
                     texto: (el.textContent || '').trim(),
                     // Cuantos galones salen LLENOS. El numero tambien va en el texto, pero
