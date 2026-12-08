@@ -58,7 +58,7 @@ const mirar = (opts) => run(Object.assign({
 }, opts));
 
 (async () => {
-    // 1. Con la racha guardada de hoy: el numero sale, los galones lo reflejan y la fila
+    // 1. Con la racha guardada de hoy: el numero sale, la bateria va encendida y la fila
     //    ya no se ofrece a leer nada.
     const conNumero = await mirar({
         challenges: [reto(0, 60, 'in_progress')],
@@ -67,8 +67,14 @@ const mirar = (opts) => run(Object.assign({
     comprobar(conNumero.medidor.existe, 'el medidor sale en la pestaña de alertas');
     comprobar(/x3/.test(conNumero.medidor.texto || ''),
         'y dice los dias encadenados', conNumero.medidor.texto);
-    comprobar(conNumero.medidor.galones === 3,
-        'y llena tres de los cinco galones', conNumero.medidor.galones);
+    comprobar(conNumero.medidor.bateria === 'on',
+        'y lleva la bateria encendida', conNumero.medidor.bateria);
+    // LA BATERIA ES LA DE KICK (pedido el 2026-12-08): el mismo video que pinta su menu
+    // de la cuenta junto a «xN», y ni rastro de los galones de texto que habia antes.
+    comprobar(conNumero.medidor.bateriaSrc === 'https://static.kick.com/rewards/streaks-battery.webm',
+        'y es el video de Kick', conNumero.medidor.bateriaSrc);
+    comprobar(!/❯/.test(conNumero.medidor.texto || ''),
+        'y ya no quedan galones ❯', conNumero.medidor.texto);
     comprobar(!conNumero.medidor.pide,
         'y no se ofrece a leer lo que ya tiene');
     // LOS MINUTOS VISTOS. Los decia la fila del aviso, que desde el 2026-09-22 ya no
@@ -78,15 +84,14 @@ const mirar = (opts) => run(Object.assign({
     comprobar(/0\/60 min/.test(conNumero.medidor.texto || ''),
         'y dice cuanto llevas visto de lo que pide', conNumero.medidor.texto);
 
-    // 2. LOS CINCO GALONES SON UNA ESCALA, NO UNA CUENTA. Con nueve dias se llenan los
-    //    cinco, asi que el numero escrito al lado es lo unico que distingue 5 de 9. Sin
-    //    este caso, pintar los galones y creer que cuentan daria el mismo verde.
+    // 2. LA BATERIA NO CUENTA. Dice que hay racha, no cuanta, asi que el numero escrito
+    //    al lado es lo unico que distingue 3 de 9.
     const nueve = await mirar({
         challenges: [reto(0, 60, 'in_progress')],
         seed: { kick_drops_streak: guardada(9) }
     });
-    comprobar(nueve.medidor.galones === 5, 'con nueve dias los galones se quedan en cinco',
-        nueve.medidor.galones);
+    comprobar(nueve.medidor.bateria === 'on', 'con nueve dias la bateria va igual de encendida',
+        nueve.medidor.bateria);
     comprobar(/x9/.test(nueve.medidor.texto || ''),
         'y el numero de al lado si dice nueve', nueve.medidor.texto);
 
@@ -94,9 +99,9 @@ const mirar = (opts) => run(Object.assign({
     //    la racha— pero se ofrece a leerla, que es lo unico que abre el modal del cofre.
     const sinNumero = await mirar({ challenges: [reto(0, 60, 'in_progress')] });
     comprobar(sinNumero.medidor.existe, 'sin racha guardada el medidor sale igual');
-    comprobar(sinNumero.medidor.galones === 0,
-        'con ningun galon lleno, que no es lo mismo que una racha de cero',
-        sinNumero.medidor.galones);
+    comprobar(sinNumero.medidor.bateria === 'off',
+        'con la bateria apagada: verde afirmaria una racha que no se sabe',
+        sinNumero.medidor.bateria);
     comprobar(sinNumero.medidor.pide, 'y se ofrece a leerla');
 
     // 4. UN NUMERO DE AYER NO VALE. Es el control de la fecha guardada: sin ella, la
@@ -107,8 +112,17 @@ const mirar = (opts) => run(Object.assign({
         seed: { kick_drops_streak: guardada(3, AHORA - DIA) }
     });
     comprobar(deAyer.medidor.pide, 'una racha guardada ayer no se enseña hoy');
-    comprobar(deAyer.medidor.galones === 0, 'y no deja galones llenos de ayer',
-        deAyer.medidor.galones);
+    comprobar(deAyer.medidor.bateria === 'off', 'y no deja la bateria encendida con lo de ayer',
+        deAyer.medidor.bateria);
+
+    // 4b. CON LA RACHA A CERO, apagada tambien: es el control de que la encendida de
+    //     arriba la decide el numero y no solo que haya uno.
+    const cero = await mirar({
+        challenges: [reto(0, 60, 'in_progress')],
+        seed: { kick_drops_streak: guardada(0) }
+    });
+    comprobar(/x0/.test(cero.medidor.texto || ''), 'con racha 0 dice x0', cero.medidor.texto);
+    comprobar(cero.medidor.bateria === 'off', 'y la bateria va apagada', cero.medidor.bateria);
 
     // 5. A SALVO ES «YA RECLAMADO». Con el reto en `claimed` el aviso DESAPARECE —es lo
     //    que hace el 🔔— y el medidor tiene que seguir ahi: es el unico estado en el que

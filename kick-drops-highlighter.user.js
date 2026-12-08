@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Kick Drops Highlighter + Keywords (Full + i18n)
 // @namespace    http://tampermonkey.net/
-// @version      1.3.40
+// @version      1.3.41
 // @description  Drops panel for Kick. Kick hands you a wall of campaigns with no way to say which games you care about, and never tells you how much watch time a drop still needs — only a bar that says it is in progress. This outlines the ones your keywords match on the page itself and puts the exact time left on every card, daily chest included. It only reads unless you turn on claiming, which ships off. The rest is in "Script Information" and in the repository. 16 languages.
 // @icon         data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAADAAAAAwCAYAAABXAvmHAAAAAXNSR0IArs4c6QAAAERlWElmTU0AKgAAAAgAAYdpAAQAAAABAAAAGgAAAAAAA6ABAAMAAAABAAEAAKACAAQAAAABAAAAMKADAAQAAAABAAAAMAAAAADbN2wMAAACDklEQVRoBWNkYGD4D8RDFjANWZdDHT7qgYGOQRZcDuBRZWZg5SUtgj7f/MPw5yvuLMXCzcjAq47TSqxO+f7iL8OPZ/+wyoEEGYEYq4022wUZxF3ZcWrEJnHA9i3D2+O/sUmBxYTMWRkcjwrjlMcmcb3lC8O1hi/YpMBipAUxTmMGTmLIe4C0BEliQDOxAtMoMyiVQgATG4INE6OUpqkHDKbwMygmc1LqRrz6h3wSGvUA3vilgyRV84BmLQ/DzzeISkfInI3mXqCqB8TdSKv4qOG70TxAjVCkxAyqJiFKHALT+2zjD4bP1//CuAxvDv+Cs7ExBp0HHq/8wfBk1Q9sbsUqNpoHsAYLHQUHNgkBeyLI9QbI3/9+kub7AfXAny//GbZIviLNxWiqR/MAWoDQnTvkY2BA8wALDyODz3MxlFg7l/GJAVSZEQsG1AOgMRF2UdREwERiexBVN7HeHkTqhrwHBjYJYYlJ2XAOBgE94HAGFLza/5Ph1V7cDbpB5wEpfw4GBn+Y84E185//eD0w5JPQkPcAVZPQy10/URpnoE49jzIzIj3QgEVVD1xv/oIyOm00kx/ogdGRObzxNuTzwJD3AFXzAHpcX8j5yHAx/xNcWNCUlcF+vxCcTw0GTT3wDzTb9Bsxg/XvF4JNDceDzBjySWjIewDnLOWQn2alVhqltTlDPgmNeoDWSYSQ+QBtb3EIrd4ykAAAAABJRU5ErkJggg==
 // @match        https://kick.com/drops/*
@@ -19,7 +19,7 @@
 
 (function () {
     "use strict";
-    const SCRIPT_VERSION = "1.3.40";
+    const SCRIPT_VERSION = "1.3.41";
     console.log("Kick Drops Highlighter cargado (document-start). Version:", SCRIPT_VERSION);
 
     // ==== =========================================
@@ -3936,7 +3936,7 @@
         // EL MEDIDOR DE RACHA
         // =============================================
         // Más en NOTAS-DEL-CODIGO.md, nota 39.
-        const STREAK_PIPS = 5;
+        const STREAK_BATTERY_URL = 'https://static.kick.com/rewards/streaks-battery.webm';
 
         // A SALVO ES «YA RECLAMADO», y nada mas. Con el tiempo hecho pero sin cobrar la
         // racha todavia se puede perder —`ends_at` es el plazo de RECLAMO, no el de ver—,
@@ -4015,6 +4015,44 @@
             chip.appendChild(rayo);
             chip.appendChild(document.createTextNode(String(n)));
             return chip;
+        }
+
+        // LA BATERIA VERDE, en lugar de los galones (pedido el 2026-12-08). Es la SUYA: el
+        // mismo <video> que Kick pinta junto a «xN» en el menu de la cuenta, con su misma
+        // caja de 19×16 y el mismo recorte, para que se reconozca de un vistazo como lo
+        // mismo, igual que el rayo de al lado. Sin numero —o con la racha a cero— va
+        // apagada en gris: una bateria verde ahi afirmaria una racha que no se sabe o que
+        // no hay. Si el video no carga, cae al 🔋 de texto.
+        function _bateriaRacha(dias) {
+            const caja = document.createElement('span');
+            const encendida = Number.isFinite(dias) && dias > 0;
+            caja.setAttribute('data-streak-battery', encendida ? 'on' : 'off');
+            Object.assign(caja.style, {
+                position: 'relative', display: 'inline-block', flexShrink: '0',
+                width: '19px', height: '16px', overflow: 'hidden'
+            });
+            if (!encendida) Object.assign(caja.style, { filter: 'grayscale(1)', opacity: '0.5' });
+            const v = document.createElement('video');
+            v.src = STREAK_BATTERY_URL;
+            // `muted` como propiedad Y como atributo: el navegador solo deja arrancar solo
+            // un video sin sonido, y es la propiedad la que lo decide.
+            v.muted = true;
+            v.setAttribute('muted', '');
+            v.autoplay = true;
+            v.loop = true;
+            v.playsInline = true;
+            v.setAttribute('playsinline', '');
+            v.setAttribute('disablepictureinpicture', '');
+            v.setAttribute('aria-hidden', 'true');
+            v.tabIndex = -1;
+            Object.assign(v.style, {
+                position: 'absolute', top: '-5.56%', left: '2.38%',
+                height: '111.11%', width: '95.24%', maxWidth: 'none', objectFit: 'contain',
+                pointerEvents: 'none'
+            });
+            v.onerror = () => { caja.textContent = '🔋'; caja.style.overflow = 'visible'; };
+            caja.appendChild(v);
+            return caja;
         }
 
         // Los dias que se pintan: lo recien interceptado manda sobre lo guardado.
@@ -4154,32 +4192,15 @@
                 border: `1px solid ${aSalvo ? colors.green : colors.border}`
             });
 
-            const pips = document.createElement('span');
-            pips.setAttribute('data-streak-pips', '1');
-            // Sin numero no se pinta ninguno lleno: un medidor a cero se leeria como una
-            // racha perdida, que es una afirmacion, y aqui lo cierto es que no se sabe.
-            const llenos = dias === null ? 0 : Math.min(STREAK_PIPS, dias);
-            pips.textContent = '❯'.repeat(llenos);
-            pips.style.letterSpacing = '1px';
-            pips.style.color = colors.green;
-            const vacios = document.createElement('span');
-            vacios.textContent = '❯'.repeat(STREAK_PIPS - llenos);
-            vacios.style.letterSpacing = '1px';
-            vacios.style.color = colors.border;
-
-            const galones = document.createElement('span');
-            galones.style.flexShrink = '0';
-            galones.appendChild(pips);
-            galones.appendChild(vacios);
-            row.appendChild(galones);
+            row.appendChild(_bateriaRacha(dias));
 
             const texto = document.createElement('div');
             texto.style.flex = '1';
             texto.style.fontSize = '11px';
             texto.style.color = colors.gray;
             const partes = [];
-            // El numero va SIEMPRE que se sepa, porque los cinco galones son una escala y
-            // no una cuenta: con 9 dias encadenados el medidor se ve igual que con 5.
+            // El numero va SIEMPRE que se sepa, porque la bateria no cuenta nada: dice que
+            // hay racha, no cuanta. Es lo mismo que pinta Kick, la bateria y «x78».
             partes.push((t.streakLabel || i18n.en.streakLabel) +
                 (dias === null ? '' : ' x' + dias));
             // LOS MINUTOS VISTOS, que es lo unico que decia la fila y el medidor no. Al

@@ -1017,8 +1017,11 @@ async function run({ url, panels, waitMs = 6000, apiCampaigns = null, progress =
             // queden, asi que apuntarlo seria apuntar a la prosa.
             const medidor = (() => {
                 const el = d.querySelector('#kick-drops-notifs-pane [data-streak-meter]');
-                if (!el) return { existe: false, texto: null, galones: null, pide: false, recargas: null, recargasTitulo: null };
-                const pips = el.querySelector('[data-streak-pips]');
+                if (!el) return { existe: false, texto: null, bateria: null, bateriaSrc: null, pide: false, recargas: null, recargasTitulo: null };
+                // La bateria de Kick (2026-12-08), que sustituye a los cinco galones: si va
+                // encendida ('on') o apagada ('off'), y de donde sale el video.
+                const bat = el.querySelector('[data-streak-battery]');
+                const batVideo = bat && bat.querySelector('video');
                 // El rayo de las recargas (2026-12-01): la cifra que lleva y su aviso. `null`
                 // es «no se pinta», que no es lo mismo que un 0.
                 const rayo = el.querySelector('[data-streak-recharges]');
@@ -1027,9 +1030,8 @@ async function run({ url, panels, waitMs = 6000, apiCampaigns = null, progress =
                     recargasTitulo: rayo ? (rayo.getAttribute('title') || '') : null,
                     existe: true,
                     texto: (el.textContent || '').trim(),
-                    // Cuantos galones salen LLENOS. El numero tambien va en el texto, pero
-                    // alli esta pegado a la prosa traducida; esto es la escala en crudo.
-                    galones: pips ? pips.textContent.length : null,
+                    bateria: bat ? bat.getAttribute('data-streak-battery') : null,
+                    bateriaSrc: batVideo ? batVideo.getAttribute('src') : null,
                     // Si la fila se ofrece a leer la racha, que es como se ve que NO la
                     // tiene: sin numero, la fila es un boton (ver _streakMeterRow).
                     pide: el.getAttribute('data-streak-ask') === '1'

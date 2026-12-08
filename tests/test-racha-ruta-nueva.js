@@ -73,8 +73,8 @@ const guardadoDe = (r) => {
     const alCargar = await mirar({ url: URL_NUEVA, cuerpo: nueva(64), ms: 0 });
     comprobar(/x64/.test(alCargar.medidor.texto || ''),
         'ruta nueva al cargar: el medidor dice los 64 dias', alCargar.medidor.texto);
-    comprobar(alCargar.medidor.galones === 5,
-        'y llena los cinco galones', alCargar.medidor.galones);
+    comprobar(alCargar.medidor.bateria === 'on',
+        'y enciende la bateria', alCargar.medidor.bateria);
     comprobar(!alCargar.medidor.pide,
         'y la fila no se ofrece a abrir el cofre para leerla');
     const g = guardadoDe(alCargar);

@@ -1110,7 +1110,7 @@ sin un error—.
 
 ## Nota 39
 
-Junto a: `` const STREAK_PIPS = 5; ``
+Junto a: `` const STREAK_BATTERY_URL = 'https://static.kick.com/rewards/streaks-battery.webm'; ``
 
 ```text
 =============================================
@@ -1129,10 +1129,27 @@ Las tres cosas salen de tres fuentes distintas, y conviene no mezclarlas:
     escribe en su modal (verificado el 2026-08-11, ver KICK_CHALLENGES_URL);
   · y A SALVO, del `status` del reto.
 
-Los CINCO galones son la escala fija de Kick y NO vienen en ninguna respuesta:
-son un adorno de su UI. Por eso se pintan como escala —cuantos de cinco— y el
-numero de verdad va escrito al lado: con una racha de 9 dias, cinco galones
-llenos no significan nueve, significan «lleno».
+Los CINCO galones eran la escala fija de Kick y NO venian en ninguna respuesta:
+un adorno de su UI. Se pintaban como escala —cuantos de cinco— con el numero de
+verdad escrito al lado.
+
+CAMBIADOS POR LA BATERIA DE KICK el 2026-12-08, a peticion del usuario. Kick ya
+no pinta los cinco galones: el menu de la cuenta enseña, bajo «Rachas», una
+bateria verde animada y «x78» (y al lado el rayo de las recargas, ver
+_chipRecargas), y la ventana de siete dias con `streak-claimed.svg` y
+`streak-upcoming.svg`. La bateria es un <video>, no una imagen —medido ese dia en
+el menu abierto—:
+
+  <div class="relative h-4 w-[19px] shrink-0 overflow-hidden">
+    <video src="https://static.kick.com/rewards/streaks-battery.webm" autoplay loop
+           playsinline class="absolute top-[-5.56%] left-[2.38%] h-[111.11%]
+           w-[95.24%] max-w-none object-contain"></video></div>
+  <span class="text-sm font-semibold text-lime-100">x78</span>
+
+El webm es de 600×600 y Kick lo recorta en esa caja; se copia la caja tal cual.
+No hay version fija: `streaks-battery.png`, `.svg`, `.webp` y `.gif` dan error.
+La cifra va en rgb(175, 250, 167). Sin numero, o con racha 0, la bateria va en
+gris: verde afirmaria una racha que no se sabe o que no hay.
 ```
 
 ## Nota 40
