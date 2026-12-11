@@ -1096,7 +1096,14 @@ async function run({ url, panels, waitMs = 6000, apiCampaigns = null, progress =
                 focoPanel: {
                     marcadas: Array.from(d.querySelectorAll('[data-panel-focus]')).map(c => c.getAttribute('data-notif-title')),
                     solapaVisible: ['active', 'upcoming', 'expired', 'notifs']
-                        .find(k => { const p = d.getElementById('kick-drops-' + k + '-pane'); return p && p.style.display !== 'none'; }) || null
+                        .find(k => { const p = d.getElementById('kick-drops-' + k + '-pane'); return p && p.style.display !== 'none'; }) || null,
+                    // Y COMO SE VE (2026-12-11): el atributo solo no basta, porque la marca
+                    // de antes lo ponia y no se distinguia de las demas tarjetas. Se lee el
+                    // velo (`backgroundImage`) y el contorno de cada tarjeta que lo lleve.
+                    veladas: Array.from(d.querySelectorAll('#kick-drops-panel [data-notif-title]'))
+                        .filter(c => c.style.backgroundImage)
+                        .map(c => ({ titulo: c.getAttribute('data-notif-title'), velo: c.style.backgroundImage,
+                                     contorno: c.style.outline, desfase: c.style.outlineOffset }))
                 },
                 stored: Object.fromEntries(store),
                 // GANCHO VIVO (pide `dejarAbierta`): pulsa un boton por su texto —del panel o

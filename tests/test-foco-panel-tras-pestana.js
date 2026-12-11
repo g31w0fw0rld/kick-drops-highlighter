@@ -60,10 +60,22 @@ const arrancar = (panelFlag) => run({
     if (JSON.stringify(a.focoPanel.marcadas) !== JSON.stringify(['KICK'])) {
         fallos.push(`A: las tarjetas marcadas son ${JSON.stringify(a.focoPanel.marcadas)}`);
     }
+    // LA MARCA SE TIENE QUE VER (2026-12-11). La de antes era un contorno por fuera del
+    // mismo color que el borde de todas las tarjetas: el atributo estaba y el usuario no
+    // veia ningun foco. Ahora la marcada lleva un velo del acento y el contorno por dentro,
+    // y es la UNICA con velo: si lo llevaran todas, tampoco se distinguiria.
+    const veladas = a.focoPanel.veladas;
+    if (veladas.length !== 1 || veladas[0].titulo !== 'KICK') {
+        fallos.push(`A: las tarjetas con velo son ${JSON.stringify(veladas.map(v => v.titulo))} y tenia que ser solo «KICK»`);
+    } else {
+        if (!/linear-gradient/.test(veladas[0].velo)) fallos.push(`A: el velo no es un degradado: ${veladas[0].velo}`);
+        if (veladas[0].desfase !== '-2px') fallos.push(`A: el contorno va por fuera (${veladas[0].desfase}), donde la lista lo recorta`);
+    }
 
     const b = await arrancar(false);
     console.log(JSON.stringify({ caso: 'sin venir del panel', focoPanel: b.focoPanel }));
     if (b.focoPanel.marcadas.length !== 0) fallos.push(`B: sin venir del panel se marco ${JSON.stringify(b.focoPanel.marcadas)}`);
+    if (b.focoPanel.veladas.length !== 0) fallos.push(`B: sin venir del panel hay tarjetas con velo: ${JSON.stringify(b.focoPanel.veladas.map(v => v.titulo))}`);
     if (b.focoPanel.solapaVisible === 'expired') fallos.push('B: sin venir del panel tambien se abrio cerrados: A no prueba nada');
 
     console.log(fallos.length ? '\nFALLOS:\n  ' + fallos.join('\n  ') : '\nTODO OK');
