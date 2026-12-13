@@ -135,7 +135,7 @@ function page({ url, panels, cofre }) {
 // que se ve al volver a reclamados: el script ya corrio y el panel todavia no estaba, asi
 // que la rejilla no tenia de donde colgarse. Sin esto no hay forma de distinguir "no se
 // pinta nunca" de "se pinta cuando puede".
-async function run({ url, panels, waitMs = 6000, apiCampaigns = null, progress = null, progressMs = 0, challenges = null, challengesRefetch = null, seed = {}, lateHtml = null, lateMs = 4000, snapAt = {}, clickPaneCard = null, clickPaneCards = null, navigateTo = null, addKeyword = null, hover = null, clickDrop = null, casilla = null, cofre = null, clickCofre = null, clickTarjetaCofre = null, clickMedidor = null, dejarAbierta = false, dialogo = null, dialogoMs = 3000, dialogoFueraMs = null, dialogoRadix = false, dialogoEn = null, quitar = null, canalesApi = null, canalesApiCompleto = null, listados = null, intervaloManual = null, cofreModal = null, clickBanda = null, racha = null, cajas = null }) {
+async function run({ url, panels, waitMs = 6000, apiCampaigns = null, progress = null, progressMs = 0, challenges = null, challengesRefetch = null, seed = {}, lateHtml = null, lateMs = 4000, snapAt = {}, clickPaneCard = null, clickPaneCards = null, navigateTo = null, addKeyword = null, hover = null, clickDrop = null, casilla = null, cofre = null, clickCofre = null, clickTarjetaCofre = null, clickMedidor = null, dejarAbierta = false, dialogo = null, dialogoMs = 3000, dialogoFueraMs = null, dialogoRadix = false, dialogoEn = null, quitar = null, canalesApi = null, canalesApiCompleto = null, listados = null, intervaloManual = null, cofreModal = null, clickBanda = null, racha = null, cajas = null, alScroll = null }) {
     // El reloj de `botonesPulsadosEn` y `retosPedidosEn`.
     const t0 = Date.now();
     const vc = new VirtualConsole();
@@ -298,6 +298,10 @@ async function run({ url, panels, waitMs = 6000, apiCampaigns = null, progress =
             block: (opts && opts.block) || '(por defecto)',
             margenArriba: this.style.scrollMarginTop || ''
         });
+        // `alScroll(w, el, n)` deja al test mover la pagina DESPUES de un scroll, que es
+        // lo que hace Kick al asentarse (2026-12-12). jsdom no hace layout, asi que el
+        // test lo finge cambiando el getBoundingClientRect del elemento.
+        if (alScroll) alScroll(w, this, scrolls.length - 1);
     };
 
     // Los enlaces de pestaña se pulsan de verdad (link.click()); jsdom no navega, asi

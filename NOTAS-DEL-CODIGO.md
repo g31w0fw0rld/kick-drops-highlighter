@@ -3366,3 +3366,54 @@ que el escaneo SI va a marcar no contaba aqui, y con ella sola
 delante la sonda agotaba los diez intentos —diez segundos de espera
 para acabar marcandola igual—.
 ```
+
+## Nota 124
+
+Junto a: `` const SCROLL_SOSTENIDO_MS = 8000; ``
+
+```text
+=============================================
+EL TITULO SE SOSTIENE MIENTRAS LA PAGINA SE ASIENTA
+=============================================
+Reportado el 2026-12-12: pulsar la tarjeta «Special Events - KICK» del panel
+estando en otra pestaña te dejaba en «NaviGang Rey de la City», la segunda
+sub-campaña del grupo, y no en el titulo del grupo. Pulsarla estando ya en
+campañas si llegaba bien.
+
+Medido en el navegador cada 20 ms desde el clic (la pestaña se cambia sin
+recargar, asi que el registro sobrevive):
+  · a los ~600 ms la pagina mide 7301 px y el titulo esta a 2854 px;
+  · ahi se llama al scroll suave, que apunta a esa posicion;
+  · a los ~850 ms la pagina mide 6781: ha encogido 520 px POR ENCIMA del
+    titulo, y el titulo sube a 2312;
+  · el scroll termina donde estaba el titulo antes —scrollTop 2760— y el
+    titulo queda a -448, fuera de la pantalla por arriba.
+Lo que encoge es lo nuestro: _updateClaimedTilesHidden esconde en campañas las
+baldosas ya reclamadas, y no puede hacerlo hasta que llega /drops/progress,
+que llega DESPUES del escaneo que cobra el destino. Kick tambien mueve el alto
+al montar (7201 -> 7301 en el mismo registro). Estando ya en la pagina todo eso
+ocurrio hace rato, y por eso el mismo clic alli si acertaba.
+
+Por que no esperar a que la pagina «termine»: no hay un momento que lo diga. El
+progreso puede llegar tarde o no llegar, y Kick repinta cuando quiere. Lo que
+si se puede medir es el sintoma: la posicion del titulo DENTRO del contenido
+(su top en pantalla menos el del contenedor, mas el scrollTop). Esa cifra no
+cambia con el scroll, solo cuando cambia lo que hay encima; si se mueve, se
+vuelve a llamar a scrollIntoView, que en Chrome reorienta el scroll suave en
+marcha. Si no se mueve, no se hace nada: sin cambios de alto hay un unico
+scroll, como antes.
+
+El contenedor es el primer antepasado con overflow propio, no la ventana: en
+Kick la que desplaza es el <main>, y la ventana mide lo que la pantalla.
+
+LO SUELTA CUALQUIER GESTO TUYO —rueda, tecla, toque o clic—. Sin eso, mover la
+rueda mientras Kick todavia repinta te devolveria al titulo a tirones. Ocho
+segundos de ventana: el encogimiento medido llego a los 250 ms del scroll, y
+el resto es margen para un /drops/progress lento. Pasado ese rato, si algo
+cambia de alto, el anclaje de scroll del propio navegador mantiene lo que ves.
+
+Vale para todo lo que llama a scrollToCampaignElement —la tarjeta, el 👁️ de
+los avisos y la llegada desde otra pestaña—, no solo para la llegada: es el
+mismo scroll y el mismo riesgo, aunque fuera de la llegada casi nunca haya
+nada que corregir.
+```

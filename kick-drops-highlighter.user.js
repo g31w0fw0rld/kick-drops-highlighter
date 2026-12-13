@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Kick Drops Highlighter + Keywords (Full + i18n)
 // @namespace    http://tampermonkey.net/
-// @version      1.3.42
+// @version      1.3.43
 // @description  Drops panel for Kick. Kick hands you a wall of campaigns with no way to say which games you care about, and never tells you how much watch time a drop still needs — only a bar that says it is in progress. This outlines the ones your keywords match on the page itself and puts the exact time left on every card, daily chest included. It only reads unless you turn on claiming, which ships off. The rest is in "Script Information" and in the repository. 16 languages.
 // @icon         data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAADAAAAAwCAYAAABXAvmHAAAAAXNSR0IArs4c6QAAAERlWElmTU0AKgAAAAgAAYdpAAQAAAABAAAAGgAAAAAAA6ABAAMAAAABAAEAAKACAAQAAAABAAAAMKADAAQAAAABAAAAMAAAAADbN2wMAAACDklEQVRoBWNkYGD4D8RDFjANWZdDHT7qgYGOQRZcDuBRZWZg5SUtgj7f/MPw5yvuLMXCzcjAq47TSqxO+f7iL8OPZ/+wyoEEGYEYq4022wUZxF3ZcWrEJnHA9i3D2+O/sUmBxYTMWRkcjwrjlMcmcb3lC8O1hi/YpMBipAUxTmMGTmLIe4C0BEliQDOxAtMoMyiVQgATG4INE6OUpqkHDKbwMygmc1LqRrz6h3wSGvUA3vilgyRV84BmLQ/DzzeISkfInI3mXqCqB8TdSKv4qOG70TxAjVCkxAyqJiFKHALT+2zjD4bP1//CuAxvDv+Cs7ExBp0HHq/8wfBk1Q9sbsUqNpoHsAYLHQUHNgkBeyLI9QbI3/9+kub7AfXAny//GbZIviLNxWiqR/MAWoDQnTvkY2BA8wALDyODz3MxlFg7l/GJAVSZEQsG1AOgMRF2UdREwERiexBVN7HeHkTqhrwHBjYJYYlJ2XAOBgE94HAGFLza/5Ph1V7cDbpB5wEpfw4GBn+Y84E185//eD0w5JPQkPcAVZPQy10/URpnoE49jzIzIj3QgEVVD1xv/oIyOm00kx/ogdGRObzxNuTzwJD3AFXzAHpcX8j5yHAx/xNcWNCUlcF+vxCcTw0GTT3wDzTb9Bsxg/XvF4JNDceDzBjySWjIewDnLOWQn2alVhqltTlDPgmNeoDWSYSQ+QBtb3EIrd4ykAAAAABJRU5ErkJggg==
 // @match        https://kick.com/drops/*
@@ -19,7 +19,7 @@
 
 (function () {
     "use strict";
-    const SCRIPT_VERSION = "1.3.42";
+    const SCRIPT_VERSION = "1.3.43";
     console.log("Kick Drops Highlighter cargado (document-start). Version:", SCRIPT_VERSION);
 
     // ==== =========================================
@@ -5335,6 +5335,60 @@
             const anchor = _scrollAnchorOf(node);
             anchor.style.scrollMarginTop = SCROLL_MARGIN_TOP;
             anchor.scrollIntoView({ behavior: "smooth", block: "start" });
+            _sostenerScrollEn(anchor);
+        }
+
+        // =============================================
+        // EL TITULO SE SOSTIENE MIENTRAS LA PAGINA SE ASIENTA
+        // =============================================
+        // El scroll suave va a la posicion que tenia el titulo AL LLAMARLO, y al llegar
+        // desde otra pestaña la pagina todavia cambia de alto por encima de el: lo vimos
+        // encoger 520 px un cuarto de segundo despues, y el usuario acababa una
+        // sub-campaña mas abajo. Así que unos segundos se vigila donde queda el titulo
+        // dentro de la pagina y, si se mueve, se vuelve a apuntar. Lo suelta cualquier
+        // gesto tuyo. Más en NOTAS-DEL-CODIGO.md, nota 124.
+        const SCROLL_SOSTENIDO_MS = 8000;
+        const SCROLL_SOSTENIDO_PASO_MS = 100;
+        const SCROLL_SOSTENIDO_GESTOS = ['wheel', 'touchstart', 'keydown', 'pointerdown'];
+        let _scrollSostenido = null;   // { iv }
+
+        function _contenedorDeScroll(node) {
+            for (let el = node && node.parentElement; el && el !== document.body && el !== document.documentElement; el = el.parentElement) {
+                if (/auto|scroll|overlay/.test(getComputedStyle(el).overflowY || '') && el.scrollHeight > el.clientHeight) return el;
+            }
+            return document.scrollingElement || document.documentElement;
+        }
+
+        // Donde esta el titulo DENTRO del contenido, no en la pantalla: no cambia con el
+        // scroll, solo cuando cambia lo que hay por encima. El contenedor de la pagina
+        // entera (`scrollingElement`) ya se mueve con el scroll, asi que ahi la base es 0.
+        function _alturaEnContenedor(anchor, sc) {
+            const pagina = sc === document.scrollingElement || sc === document.documentElement;
+            const base = pagina ? 0 : sc.getBoundingClientRect().top;
+            return anchor.getBoundingClientRect().top - base + sc.scrollTop;
+        }
+
+        function _soltarScrollSostenido() {
+            if (!_scrollSostenido) return;
+            clearInterval(_scrollSostenido.iv);
+            SCROLL_SOSTENIDO_GESTOS.forEach(ev => window.removeEventListener(ev, _soltarScrollSostenido, true));
+            _scrollSostenido = null;
+        }
+
+        function _sostenerScrollEn(anchor) {
+            _soltarScrollSostenido();
+            const sc = _contenedorDeScroll(anchor);
+            let altura = _alturaEnContenedor(anchor, sc);
+            const hasta = Date.now() + SCROLL_SOSTENIDO_MS;
+            const iv = setInterval(() => {
+                if (Date.now() > hasta || !document.contains(anchor)) { _soltarScrollSostenido(); return; }
+                const ahora = _alturaEnContenedor(anchor, sc);
+                if (Math.abs(ahora - altura) < 2) return;
+                altura = ahora;
+                anchor.scrollIntoView({ behavior: "smooth", block: "start" });
+            }, SCROLL_SOSTENIDO_PASO_MS);
+            _scrollSostenido = { iv };
+            SCROLL_SOSTENIDO_GESTOS.forEach(ev => window.addEventListener(ev, _soltarScrollSostenido, { capture: true, passive: true }));
         }
 
         function _scrollAnchorOf(node) {
