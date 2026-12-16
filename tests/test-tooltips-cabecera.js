@@ -86,7 +86,7 @@ const vuelta = (collapsado) => run({
 
     // Los textos se escriben literales para que un error de teclado en una clave se
     // vea: comprobar solo que «hay texto» dejaría pasar un aviso equivocado.
-    revisa(caso(abierto, 'info-btn'), 'ℹ️', 'Informacion del script');
+    revisa(caso(abierto, 'info-btn'), 'ℹ️', 'Información del script');
     revisa(caso(abierto, 'collapse-btn'), '🔼 (desplegado)', 'Ocultar el panel');
     revisa(caso(cerrado, 'collapse-btn'), '🔽 (contraído)', 'Mostrar el panel');
 

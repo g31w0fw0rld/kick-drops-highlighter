@@ -135,7 +135,7 @@ function page({ url, panels, cofre }) {
 // que se ve al volver a reclamados: el script ya corrio y el panel todavia no estaba, asi
 // que la rejilla no tenia de donde colgarse. Sin esto no hay forma de distinguir "no se
 // pinta nunca" de "se pinta cuando puede".
-async function run({ url, panels, waitMs = 6000, apiCampaigns = null, progress = null, progressMs = 0, challenges = null, challengesRefetch = null, seed = {}, lateHtml = null, lateMs = 4000, snapAt = {}, clickPaneCard = null, clickPaneCards = null, navigateTo = null, addKeyword = null, hover = null, clickDrop = null, casilla = null, cofre = null, clickCofre = null, clickTarjetaCofre = null, clickMedidor = null, dejarAbierta = false, dialogo = null, dialogoMs = 3000, dialogoFueraMs = null, dialogoRadix = false, dialogoEn = null, quitar = null, canalesApi = null, canalesApiCompleto = null, listados = null, intervaloManual = null, cofreModal = null, clickBanda = null, racha = null, cajas = null, alScroll = null }) {
+async function run({ url, panels, waitMs = 6000, apiCampaigns = null, progress = null, progressMs = 0, challenges = null, challengesRefetch = null, seed = {}, lateHtml = null, lateMs = 4000, snapAt = {}, clickPaneCard = null, clickPaneCards = null, navigateTo = null, addKeyword = null, hover = null, clickDrop = null, casilla = null, cofre = null, clickCofre = null, clickTarjetaCofre = null, clickMedidor = null, dejarAbierta = false, dialogo = null, dialogoMs = 3000, dialogoFueraMs = null, dialogoRadix = false, dialogoEn = null, quitar = null, canalesApi = null, canalesApiCompleto = null, listados = null, intervaloManual = null, cofreModal = null, clickBanda = null, racha = null, cajas = null, alScroll = null, apiFallos = 0, dispararIntervalos = null, quitarKeyword = null, arrastrar = null }) {
     // El reloj de `botonesPulsadosEn` y `retosPedidosEn`.
     const t0 = Date.now();
     const vc = new VirtualConsole();
@@ -227,8 +227,18 @@ async function run({ url, panels, waitMs = 6000, apiCampaigns = null, progress =
     // lista de `{ s: slug, v: espectadores }`, o un NUMERO para contestar con ese status.
     // El cursor es `p<n>` y la ultima pagina no lo trae, como Kick. Se anotan en las
     // mismas peticiones como `listado:<id>:<n>`.
+    // `apiFallos` hace que las N primeras peticiones a la API de campañas contesten 503,
+    // y despues ya `apiCampaigns`: es la API que se cae un momento y vuelve. Cada
+    // peticion se apunta en `campanasPedidasEn` (ms desde el arranque), que es lo que deja
+    // ver los reintentos y su espera.
+    const campanasPedidasEn = [];
     const fetchKick = async (u) => {
         const href = String(u && u.url ? u.url : u);
+        if (href.includes('/api/v1/drops/campaigns')) {
+            campanasPedidasEn.push(Date.now() - t0);
+            if (campanasPedidasEn.length <= apiFallos)
+                return { ok: false, status: 503, clone() { return this; }, json: async () => ({}) };
+        }
         if (href.includes('/api/v1/livestreams')) {
             const q = new URL(href).searchParams;
             const cat = q.get('category_id');
@@ -491,7 +501,23 @@ async function run({ url, panels, waitMs = 6000, apiCampaigns = null, progress =
         // de «ningun grupo escondido» pasaba sin haber mirado nada.
         grupos: Array.from(w.document.querySelectorAll('.bg-surface-base.rounded-2xl, .bg-surface-bg-default.rounded-2xl'))
             .map(n => n.style.display || ''),
-        ruta: w.location.pathname
+        ruta: w.location.pathname,
+        // Si el panel se ve (fuera de /drops se esconde), si se ve el aviso de API
+        // caida, y cuantos pitidos van: con eso se ve que fuera de /drops se calla.
+        panelVisible: (() => {
+            const p = w.document.getElementById('kick-drops-panel');
+            return p ? p.style.display !== 'none' : null;
+        })(),
+        avisoApi: (() => {
+            const a = w.document.getElementById('kick-drops-api-warning');
+            return a ? (a.style.display !== 'none' ? a.textContent : '') : null;
+        })(),
+        pitidos: beeps.length,
+        // Donde esta el panel: `left`/`top` solo los pone el arrastre (ver `arrastrar`).
+        posPanel: (() => {
+            const p = w.document.getElementById('kick-drops-panel');
+            return p ? { left: p.style.left, top: p.style.top, right: p.style.right } : null;
+        })()
     });
     for (const [nombre, ms] of Object.entries(snapAt)) {
         setTimeout(() => { snaps[nombre] = foto(); }, ms);
@@ -566,6 +592,61 @@ async function run({ url, panels, waitMs = 6000, apiCampaigns = null, progress =
         });
     }
 
+    // `dispararIntervalos` dispara, a cada uno de esos ms, todos los intervalos que haya
+    // capturado `intervaloManual` y sigan vivos. Es para la recarga de los 15 minutos:
+    // se apunta en `disparos` la ruta y cuantas navegaciones pidio jsdom en ese disparo
+    // («Not implemented: navigation to another Document», que es lo que deja
+    // `location.reload()` aqui). Asi se ve que fuera de /drops ya no recarga.
+    const disparos = [];
+    if (dispararIntervalos) {
+        for (const ms of dispararIntervalos) {
+            setTimeout(() => {
+                const antes = logs.length;
+                intervalos.filter(it => it.vivo).forEach(it => it.disparar());
+                disparos.push({ at: ms, ruta: w.location.pathname,
+                    recargas: logs.slice(antes).filter(l => /navigation to another Document/.test(l)).length });
+            }, ms);
+        }
+    }
+
+    // Borra una keyword como el usuario: clic en su chip y «Sí» en la confirmacion. Es la
+    // puerta a la purga de avisos al borrar, que antes se llevaba los que otra keyword
+    // seguia cubriendo. Como en `addKeyword`, el `location.reload()` de despues solo deja
+    // un «Not implemented» en los logs.
+    if (quitarKeyword) {
+        setTimeout(() => {
+            const chip = Array.from(w.document.querySelectorAll('#kick-drops-panel span'))
+                .find(s => (s.textContent || '').trim() === quitarKeyword.kw && s.onclick);
+            if (!chip) { logs.push('arnes: no hay chip «' + quitarKeyword.kw + '»'); return; }
+            chip.onclick(new w.Event('click'));
+            setTimeout(() => {
+                const si = Array.from(w.document.querySelectorAll('button'))
+                    .find(b => /^(sí|si|yes)$/i.test((b.textContent || '').trim()));
+                // La pregunta tal cual sale: el boton esta en la fila de acciones, y el
+                // mensaje es el primer hijo de la caja del modal.
+                const caja = si && si.parentElement && si.parentElement.parentElement;
+                if (caja && caja.firstElementChild) logs.push('arnes: pregunta «' + caja.firstElementChild.textContent + '»');
+                if (si && si.onclick) si.onclick(new w.Event('click'));
+                else logs.push('arnes: no hay boton «Sí» en la confirmacion');
+            }, 200);
+        }, quitarKeyword.at || 8000);
+    }
+
+    // Arrastra el panel por su cabecera como el raton: mousedown en ella, mousemove y
+    // mouseup en el documento. jsdom no hace layout —getBoundingClientRect da ceros—, asi
+    // que el panel acaba con `left`/`top` iguales a `hasta` menos `desde`.
+    if (arrastrar) {
+        setTimeout(() => {
+            const panel = w.document.getElementById('kick-drops-panel');
+            const cabecera = panel && panel.firstElementChild;
+            if (!cabecera) { logs.push('arnes: no hay cabecera que arrastrar'); return; }
+            const raton = (tipo, [x, y]) => new w.MouseEvent(tipo, { clientX: x, clientY: y, bubbles: true, cancelable: true });
+            cabecera.dispatchEvent(raton('mousedown', arrastrar.desde));
+            w.document.dispatchEvent(raton('mousemove', arrastrar.hasta));
+            w.document.dispatchEvent(raton('mouseup', arrastrar.hasta));
+        }, arrastrar.at || 6000);
+    }
+
     // Pulsa VARIAS tarjetas por su titulo, una detras de otra. Hace falta para poder
     // comparar a donde lleva cada una: con una sola no se distingue "enfoco lo suyo"
     // de "enfoca siempre lo mismo".
@@ -590,8 +671,8 @@ async function run({ url, panels, waitMs = 6000, apiCampaigns = null, progress =
     if (addKeyword) {
         setTimeout(() => {
             // El «+» es un <span>, no un <button>: la fila de keywords se pinta con chips.
-            // (Hay ademas un getAddKeyword() que construye un <button> «+», pero no lo
-            // llama nadie; buscar por etiqueta era buscar el que no se usa.)
+            // (Hubo un getAddKeyword() que construia un <button> «+» sin que lo llamara
+            // nadie; se borro el 2026-12-13, pero se buscan los dos por si vuelve.)
             const mas = Array.from(w.document.querySelectorAll('#kick-drops-panel span, #kick-drops-panel button'))
                 .find(b => (b.textContent || '').trim() === '+');
             if (!mas) return;
@@ -1083,6 +1164,8 @@ async function run({ url, panels, waitMs = 6000, apiCampaigns = null, progress =
                 modal,
                 beeps: beeps.length,
                 titulo: d.title,
+                campanasPedidasEn,
+                disparos,
                 fueraDelMain,
                 banner: banner(),
                 scrolls,
@@ -1136,7 +1219,8 @@ async function run({ url, panels, waitMs = 6000, apiCampaigns = null, progress =
                 },
                 // El texto de cada solapa del panel, entero. Es lo que dice si una solapa
                 // sin tarjetas se quedo EN BLANCO o enseña su mensaje de «no hay nada».
-                panelTexto: Object.fromEntries(['active', 'upcoming', 'expired'].map(id => {
+                // La 🔔 tambien: su «no hay nada» es otro, el de alertas y no el de campañas.
+                panelTexto: Object.fromEntries(['active', 'upcoming', 'expired', 'notifs'].map(id => {
                     const el = d.getElementById('kick-drops-' + id + '-pane');
                     return [id, el ? el.textContent.replace(/\s+/g, ' ').trim() : null];
                 })),

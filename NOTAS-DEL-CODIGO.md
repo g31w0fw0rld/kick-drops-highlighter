@@ -8,6 +8,12 @@ línea «Más en NOTAS-DEL-CODIGO.md, nota N»; aquí está el comentario entero
 Cada nota dice junto a qué línea de código va, para encontrarla aunque cambien los números de línea.
 Los comentarios cortos siguen en el script.
 
+El 2026-12-14 vino la segunda tanda, para hacer sitio a los 21 idiomas que faltaban de la lista
+de Kick (de 16 a 37): las notas 125 en adelante son los comentarios que aún tenían cinco líneas o
+más. Los títulos de sección (raya, título, raya) se quedan en el código y se mueve lo que va debajo.
+En el mismo cambio la sangría del script pasó de cuatro espacios a un tabulador, que ahorró otros
+93 KB sin quitar nada.
+
 ## Nota 1
 
 Junto a: `` const KICK_CHALLENGES_URL = 'https://web.kick.com/api/v1/gamification/challenges'; ``
@@ -3416,4 +3422,1715 @@ Vale para todo lo que llama a scrollToCampaignElement —la tarjeta, el 👁️ 
 los avisos y la llegada desde otra pestaña—, no solo para la llegada: es el
 mismo scroll y el mismo riesgo, aunque fuera de la llegada casi nunca haya
 nada que corregir.
+```
+
+## Nota 125
+
+Junto a: `` function _isKickUrl(url) { ``
+
+```text
+Solo tratamos como "de Kick" las URLs que resuelven a kick.com. Las
+relativas se resuelven contra la pagina, que ya es kick.com. Sin esta
+comprobacion capturariamos el Bearer de cualquier peticion que la pagina
+hiciera a un tercero (y lo reenviariamos a la API de Kick), y bastaria un
+path ajeno que contuviera /api/v1/drops/progress para colarnos datos.
+Ojo con la cadena vacia: new URL('', location.href) resuelve a la propia
+pagina (kick.com) y daria un falso positivo.
+```
+
+## Nota 126
+
+Junto a: `` function _enDrops(path) { ``
+
+```text
+¿SEGUIMOS EN /drops? Kick navega sin recargar, asi que desde aqui se llega a un
+canal —la barra lateral, el inicio— con el script vivo. Fuera de /drops no se pinta,
+no suena, no se vigila y, sobre todo, no se recarga: la recarga de los 15 minutos
+cortaba el directo que estabas viendo.
+La llaman los observers en cada mutacion, asi que no puede lanzar: con la ventana
+ya desmontada `location` no existe (jsdom al cerrarla), y sin pagina no hay /drops.
+```
+
+## Nota 127
+
+Junto a: `` function _kindOfActiveTab() { ``
+
+```text
+QUE PESTAÑA DICE LA PAGINA QUE ESTA DELANTE, leida de su propia barra. No
+sustituye a la URL —el subrayado de Kick lo lleva tambien el item "Drops" de la
+barra lateral, por eso la URL manda—: se le pregunta ADEMAS, porque cambiar de
+pestaña sin recargar mueve las dos cosas y no a la vez. En esa rendija, un
+repintado tardio se cree todavia en reclamados y va a colgar la rejilla del panel
+que ya esta delante, que es el de otra pestaña.
+
+El ambito es `_dropsQuery`, o sea dentro del <main>, asi que la barra lateral
+queda fuera; y `_dropsTabPath` descarta cualquier enlace que no sea de pestaña.
+```
+
+## Nota 128
+
+Junto a: `` function _tabHref(kind) { ``
+
+```text
+La direccion de una pestaña. Se prefiere SIEMPRE el href del enlace vivo —asi el
+destino es el que Kick sirve hoy, no una ruta adivinada— y solo cuando la barra
+de pestañas todavia no esta en el DOM se arma con la primera ruta conocida de esa
+pestaña. Sale de DROPS_ROUTES para que no haya una segunda lista de rutas que
+mantener en sincronia.
+```
+
+## Nota 129
+
+Junto a: `` function _isNewCampaignCard(node) { ``
+
+```text
+Una tarjeta de sub-campaña del DOM nuevo. No basta con la clase del borde
+—el borde de tarjeta es un token de diseño generico que el DOM
+viejo tambien podria llevar, y dar por sub-campaña un acordeon viejo
+borraria campañas reales del panel—: se exige ademas colgar de un grupo
+`.rounded-2xl`, que es la forma que SOLO tiene el DOM nuevo.
+```
+
+## Nota 130
+
+Junto a: `` const candidate = (s) => { ``
+
+```text
+Un candidato solo vale si no esta vacio y NO es el nombre del juego. La
+segunda mitad la pide el grupo KICK: cortada la via del contador, el
+ultimo recurso encuentra `img.size-6[alt="KICK"]` —el logo de la
+organizacion, que ahi se llama igual que el juego— y el titulo pasaria
+de «KICK - 11 expired drops» a «KICK - KICK», que sigue sin casar con
+nada. Cada via se intenta y se descarta por separado: un candidato malo
+no cancela los siguientes.
+```
+
+## Nota 131
+
+Junto a: `` function _dateRangeOf(node) { ``
+
+```text
+Ventana de fechas. `.text-neutral-300` (DOM viejo) se consulta primero y
+es seguro: en el DOM nuevo ese parrafo esta fuera del grupo, asi que
+preguntando DESDE el nodo no aparece. El selector nuevo es exacto a
+proposito: los dos <p> de la cabecera del grupo traen `lg:text-sm`, no
+`text-sm`, asi que solo casa la fecha.
+
+Un grupo con varias sub-campañas puede tener varias ventanas distintas y
+aqui se muestra la de la primera; la precision fina la pone la linea de
+urgencia, que sale de la API y va por reward.
+```
+
+## Nota 132
+
+Junto a: `` function _splitKeywords(list) { ``
+
+```text
+---------------------------------------------
+Keywords positivas y negativas
+---------------------------------------------
+Las negativas viven en la MISMA lista, con un `-` delante, para que se
+editen, se borren y se guarden por los caminos que ya existen: chips,
+edicion en bloque, reinicio. Se separan al usarlas, nunca al guardarlas,
+asi que el almacenamiento sigue siendo un array de cadenas y una version
+vieja del script leeria "-fortnite" como una keyword que no casa con
+nada, que es el fallo inofensivo.
+```
+
+## Nota 133
+
+Junto a: `` const NOTIF_MAX_AGE_MS = 60 * 24 * 60 * 60 * 1000; ``
+
+```text
+---------------------------------------------
+Poda del almacenamiento local
+---------------------------------------------
+Ni el historial de notificaciones ni la lista de inventario descartado
+tenian tope. Una campaña que expiraba dejaba su entrada para siempre
+(el chequeo de cambios solo hace "continue" cuando ya no quedan drops),
+y las claves descartadas solo se borraban con los botones de reinicio.
+Lo unico que vaciaba las notificaciones era el reset por cambio de
+@version: de golpe y solo si habia release. Ahora se acotan al leer y
+al escribir, asi que el limite se aplica siempre.
+```
+
+## Nota 134
+
+Junto a: `` if (_dropsScanDone || (_isClaimedPage() && (_apiDataReady || _apiFallo))) { ``
+
+```text
+En RECLAMADOS no hay escaneo de pagina que esperar: esa pestaña no se
+escanea (va por _claimedPageWork), su panel se llena entero de la API y la
+rejilla se pinta por su cuenta. Como `_dropsScanDone` solo lo levanta el
+escaneo, ahi se quedaba en false para siempre y el cartel naranja no se
+iba nunca: «Buscando...» eterno con el inventario ya pintado detras.
+Reportado el 2026-08-22. Aqui lo que decide es la API, que es lo unico
+que de verdad falta por llegar.
+Y si la API se dio por perdida tampoco: ya no va a llegar, y lo dice su aviso.
+```
+
+## Nota 135
+
+Junto a: `` const _STATUS_RANK = { expired: 1, upcoming: 2, active: 3 }; ``
+
+```text
+De aqui salen las secciones del panel que NO estan delante. Hace falta
+porque las pestañas de Kick recargan la pagina entera —cada salto relanza
+el script y borra lo escaneado—, asi que leyendo el DOM solo se puede saber
+de la pestaña en la que estas. La API las devuelve todas en una peticion.
+
+El estado se toma de `status` cuando la palabra se reconoce, y si no se
+deduce de las fechas. Las fechas son el criterio que no depende de que Kick
+mantenga su vocabulario, asi que son el respaldo y no al contrario.
+```
+
+## Nota 136
+
+Junto a: `` const _masViva = (entradas) => entradas.reduce((mejor, e) => ``
+
+```text
+LA MAS VIVA de varias entradas. Un juego tiene ahora una entrada por estado, y
+todo lo que no es el panel —cruzar con la fila del DOM, marcar la pagina, avisar—
+pregunta por el JUEGO y espera UNA. Se le da la mas viva, que es exactamente el
+objeto unico que existia antes de partirlas: lo abierto es lo que tiene plazo,
+progreso y algo que hacer, y es de lo que hablaban esos tres sitios.
+```
+
+## Nota 137
+
+Junto a: `` function _cdnUrl(u) { ``
+
+```text
+La imagen de la tarjeta del panel. Antes salia del <img> del DOM y ahora hace
+falta sacarla de aqui: la seccion que no tienes delante no tiene DOM del que
+leerla, asi que las tarjetas de cerrados y de proximos se quedaban sin imagen.
+
+Se prueban varios nombres de campo porque NO consta cual trae la imagen de la
+categoria —la API da 403 desde fuera del navegador, asi que su forma solo se
+puede ver desde dentro— y de ahi tambien el log de mas abajo. El ultimo
+recurso es la imagen de la primera recompensa: no es el banner del juego, pero
+identifica la campaña, que es para lo que esta la imagen en la tarjeta.
+```
+
+## Nota 138
+
+Junto a: `` const API_REINTENTOS_MS = [2000, 5000, 12000]; ``
+
+```text
+LA API DE CAMPAÑAS, CON REINTENTOS. Se pide una vez por carga —las pestañas ya no
+recargan—, asi que un fallo dejaba el panel sin proximas, sin cerradas y sin
+tiempos hasta la recarga de los 15 minutos, y sin decir nada. Ahora se reintenta
+con espera creciente, y si no contesta queda `_apiFallo` y su aviso en el panel.
+`_apiDataReady` NO se pone sin datos: con un error de red se ponia igual, y las
+solapas que salen de la API decian «no hay nada» cuando no se sabia.
+```
+
+## Nota 139
+
+Junto a: `` starts_at: reward.starts_at || campaign.starts_at || '', ``
+
+```text
+Las fechas caen a las de la campaña porque es donde
+viven de verdad: /drops/campaigns las pone en la
+campaña y sus `rewards[]` solo traen id, name,
+required_units e image_url. Se intenta antes la de la
+reward por si algun dia la trae —un tramo con su
+propio cierre seria mas preciso que el de la campaña—,
+pero hoy el valor que llega es siempre el de abajo.
+```
+
+## Nota 140
+
+Junto a: `` rewardId: reward.id || '', ``
+
+```text
+Identidad del drop. /drops/campaigns y /drops/progress
+describen las mismas rewards con el MISMO id, asi que es
+lo que permite saber cual esta reclamada. Sin id, dos
+rewards que comparten tramo de minutos son
+indistinguibles y el subrayado tendria que adivinar.
+```
+
+## Nota 141
+
+Junto a: `` campaignName: campaignName ``
+
+```text
+A que sub-campaña pertenece. Kick cuenta el tiempo
+visto por campaña (`progress_units`), no por reward, y
+una tarjeta del panel agrupa TODAS las sub-campañas de
+un juego: sin este nombre no hay forma de saber cuanto
+llevas visto de la que reparte esta reward concreta.
+```
+
+## Nota 142
+
+Junto a: `` }); ``
+
+```text
+Aqui iba tambien `campaignStatus`, el estado de la
+sub-campaña, porque la entrada era una por juego y podia
+acumular tramos de varios estados: servia para filtrarlos
+(1.3.17). Con la entrada partida por juego Y estado
+(1.3.18) un tramo no puede caer ya en una entrada de otro
+estado, asi que el campo se quedo sin nada que decir.
+```
+
+## Nota 143
+
+Junto a: `` keyIsCategory: !!categoryName, ``
+
+```text
+Si la clave es el nombre del JUEGO o el de la campaña.
+`category` es opcional —13 de 24 el 2026-08-05— y cuando
+falta, la clave pasa a ser el nombre de la campaña.
+Importa para el cruce con la pagina: la fila enseña el
+juego, asi que solo una clave que SEA el juego puede
+casar con ella (ver _apiEntryForCard).
+```
+
+## Nota 144
+
+Junto a: `` _apiDataReady = true; ``
+
+```text
+CADA TARJETA ENSEÑA SOLO LAS RECOMPENSAS DE SU PROPIO ESTADO, y ya no
+hace falta filtrarlo aqui: lo garantiza la clave de la entrada, que lleva el
+estado dentro (ver el comentario de `_claveApi` arriba). Entre 1.3.17 y
+1.3.18 esto fue un filtro sobre `drops` —la entrada era una por juego y
+acumulaba tramos de sub-campañas en otros estados—, y tirarlos quitaba la
+mentira pero perdia lo cerrado de un juego abierto.
+```
+
+## Nota 145
+
+Junto a: `` function _findEntryForTitle(cardTitle, status) { ``
+
+```text
+Find full API entry for a card title — returns {drops}
+El `status` es OPCIONAL y es el de quien pregunta —una tarjeta del panel, una
+fila de la pagina—. Desde 1.3.18 un juego tiene una entrada por estado y las dos
+se llaman igual, asi que sin el, la tarjeta CERRADA de PUBG sacaria sus tramos
+de la entrada abierta: el «⏳ cierra en 5 h» de una campaña que ya cerro. Cuando
+no se sabe —un aviso guardado, una fila sin estado— se sigue devolviendo la mas
+viva, que es el objeto unico que existia antes de partirlas.
+```
+
+## Nota 146
+
+Junto a: `` const grouped = {}; ``
+
+```text
+Group by minutes (same UX as the Twitch script): one chip per watch-time
+bucket. Dentro del chip va un span POR REWARD, no un texto unico: el
+estado de reclamado es por reward y un game card agrega los drops de
+todas las sub-campañas, asi que un mismo tramo puede mezclar rewards de
+campañas distintas con estados distintos.
+```
+
+## Nota 147
+
+Junto a: `` if (grouped[key].some(x => x.name === name && x.claimed === claimed && x.earned === earned)) return; ``
+
+```text
+Se deduplica por (nombre + estado) y no solo por nombre: dos
+sub-campañas que reparten una reward homonima en el mismo tramo se
+siguen viendo como una sola mientras compartan estado, pero se
+separan en cuanto una esta reclamada y la otra no — que es justo lo
+que este badge viene a decir. Deduplicar solo por nombre haria que
+el subrayado de una tapara la que falta por conseguir.
+```
+
+## Nota 148
+
+Junto a: `` const required = Number(r.required_units) || 0; ``
+
+```text
+Dos fuentes para lo mismo, en OR: el `progress` (0..1) que da la
+propia API por reward, y la comparacion de los minutos vistos de
+la campaña contra los que pide el tramo. La segunda cubre que
+`progress` falte o venga redondeado por debajo; la primera, que
+el tramo se diera por cumplido con otro criterio del servidor.
+```
+
+## Nota 149
+
+Junto a: `` function _formatCountdown(totalMinutes) { ``
+
+```text
+Cuenta atras gruesa: para un cierre no importan los minutos salvo en la
+ultima hora. formatHoursMinutes() sigue siendo la de los tiempos de
+visualizacion, donde el minuto si cuenta.
+
+Desde 24 h tambien con dias, por la misma razon que formatHoursMinutes() y
+porque van en la misma linea: «cierra en 63 h · te faltan 1d 11h» obligaba a
+pasar una de las dos a la unidad de la otra para compararlas.
+```
+
+## Nota 150
+
+Junto a: `` if (u.minNeeded !== null && u.minNeeded < u.needed && ``
+
+```text
+El minimo solo cuando aporta, que es un caso concreto: llevarselo todo
+ya no entra en el plazo, pero el tramo mas barato si. Ahi —y solo ahi—
+"te faltan 5h" con un cierre en 4h se leeria como que no hay nada que
+hacer, y todavia se puede salvar algo. Si el total entra, el minimo no
+aporta; si no entra ni el minimo, ya lo dice "no da tiempo".
+```
+
+## Nota 151
+
+Junto a: `` function _cheapestSortKey(item) { ``
+
+```text
+Lo mas barato primero, y barato es el tramo pendiente MINIMO: responde a
+"¿que saco con el rato que tengo?", no a "¿que me cuesta terminarla?" —eso
+lo dice la ⏱ de la tarjeta—. Por eso una campaña puede subir del todo
+enseñando un ⏱ de 5 h: son dos cuentas distintas a proposito.
+
+Un tramo ya ganado vale 0 y sube del todo: no le falta tiempo, le falta un
+clic. Lo que no se puede juzgar se va al final con Infinity y conserva el
+orden de la pagina, porque sort() es estable —la misma regla que usa el
+orden por urgencia—.
+```
+
+## Nota 152
+
+Junto a: `` function setInventoryExpiredFlag(value) { ``
+
+```text
+Aqui vivia checkAndHandleScriptVersion(), que al detectar un @version distinto
+del guardado hacia lo mismo que hoy hace «Restablecer alertas»: vaciar la lista de
+notificaciones. Se quito el 2026-08-08 porque no compraba nada y costaba algo
+real — cada actualizacion del script, que no las pides tu, borraba el historial
+de campañas vistas y hacia que todas volvieran a sonar como nuevas—. Si algun
+dia hace falta migrar el formato de lo guardado, esto vuelve pero migrando, no
+borrando.
+```
+
+## Nota 153
+
+Junto a: `` function updateNotificationTitleAndSound() { ``
+
+```text
+El pitido de la racha ya no es un caso aparte. Sonaba UNA vez —no en bucle como
+el de los drops— con el argumento de que se apagaba solo al cumplir los 60
+minutos y un bucle seria un castigo de una hora. Pero ahora la alerta se marca
+vista con su 👁️ como cualquier otra, asi que el bucle se apaga con un clic y no
+con una hora de stream: pedido asi el 2026-08-27, para que suene y se comporte
+igual que la de campaña nueva.
+```
+
+## Nota 154
+
+Junto a: `` if (_pendientesDeCampaña() > 0) startNotificationSound(); ``
+
+```text
+EL BUCLE ES DE LAS CAMPAÑAS, NO DE LA RACHA. Un aviso que se calla con
+un clic puede permitirse repetir cada 5 s; el de la racha ya no se
+apaga solo al verlo —el medidor se queda hasta salvarla— asi que un
+bucle serian horas de pitidos por algo que solo se arregla viendo
+stream. La racha suena UNA vez por episodio (ver _avisarRachaUnaVez).
+```
+
+## Nota 155
+
+Junto a: `` if (prefix) { ``
+
+```text
+Los dos plazos son los de siempre: rapido para poner la marca —hay que
+ganarle al titulo que escribe Kick al montar la pagina— y lento para
+quitarla, para no borrar un titulo que la SPA acabe de cambiar. Y solo se
+limpia lo que hemos escrito nosotros: si el titulo ya no empieza por
+nuestra marca es que manda otro y no se toca.
+```
+
+## Nota 156
+
+Junto a: `` function removeNotificationsNotInKeywords(list) { ``
+
+```text
+Deja solo las notificaciones que siguen casando con la lista dada. Se
+llama tambien al AÑADIR una keyword, no solo al editarlas en bloque:
+añadir una negativa tiene que llevarse por delante las notificaciones de
+lo que acaba de quedar descartado. Para una positiva es inofensivo, no
+hay nada guardado que deje de casar.
+```
+
+## Nota 157
+
+Junto a: `` const entry = _apiEntryForNotifTitle(n.title); ``
+
+```text
+El aviso puede existir por algo que su TITULO no dice: el filtro de la
+API mira tambien el nombre de la campaña. Juzgandolo solo por el titulo,
+tocar la lista de keywords —incluso añadir una que no tiene nada que ver—
+se llevaba por delante esos avisos, y volvian a nacer al siguiente
+escaneo: un parpadeo sin explicacion.
+```
+
+## Nota 158
+
+Junto a: `` const foco = document.activeElement; ``
+
+```text
+El foco se suelta ANTES de ocultar: si se queda en un boton del panel
+—el que abrio este modal—, Chrome bloquea el `aria-hidden` del panel
+(«Blocked aria-hidden on an element because its descendant retained
+focus»). Visto en la consola el 2026-10-15. El modal enfoca su propio
+boton un instante despues.
+```
+
+## Nota 159
+
+Junto a: `` function createModalContainer() { ``
+
+```text
+El overlay centra la caja con flex. Sin techo de altura, una caja mas alta que
+la ventana se recorta por ARRIBA y por abajo a la vez (el centrado reparte el
+desbordamiento en los dos lados) y el boton de cerrar queda fuera de alcance:
+es lo que pasaba con el modal de informacion, cuya descripcion es un parrafo
+largo que ademas cambia de longitud con el idioma. De ahi el padding del
+overlay + maxHeight/overflow de la caja, en vez de una altura fija que en un
+idioma sobra y en otro falta.
+```
+
+## Nota 160
+
+Junto a: `` function createReloadButton(inline = false) { ``
+
+```text
+«Recargar drops» recarga y NADA MAS. Antes vaciaba de paso la lista de avisos, y
+eso no era inocuo: con la lista vacia, el siguiente escaneo da por nueva cada
+campaña que case con tus keywords, asi que recargar volvia a poner un 🔔 en
+todas. Lo que borra va ahora en su propio boton, con nombre propio y
+confirmacion (createResetAlertsButton). Mismo cambio que en el script de Twitch,
+que alli ademas devuelve los descartados con la ✕; aqui no hay lista de
+descartados que devolver.
+```
+
+## Nota 161
+
+Junto a: `` function _refreshPanelAfterLateData() { ``
+
+```text
+Los datos llegan tarde y por DOS vias independientes —las campañas por la API
+y el progreso del inventario por la suya—, asi que el primer pintado del panel
+se hace casi siempre a ciegas. Repintar solo las tarjetas NO basta: el orden,
+los filtros y la cuenta de la pestaña se DECIDEN en renderResults, y sin volver
+a pasar por ahi se quedan congelados —badges y ✓ recien puestos conviviendo con
+el orden de la pagina y una cuenta de filtro que ya no corresponde—. En Kick la
+data suele llegar antes de que haya panel, asi que se ve menos que en Twitch,
+pero la carrera es la misma y basta con que la API tarde una vez.
+```
+
+## Nota 162
+
+Junto a: `` _rerenderPanes(); ``
+
+```text
+Se repinta SIEMPRE, tambien cuando no hay nada escaneado. Antes se salia
+por ahi para no pintar un "no hay resultados" de un instante, y el efecto
+era que en cualquier pestaña que no fuera campañas el panel se quedaba en
+blanco: sin tarjetas, sin el mensaje y sin las cuentas de las solapas.
+Un panel vacio no se distingue de uno roto, y ademas ya no es cierto que
+no haya nada que pintar: la API llena las tres secciones por su cuenta.
+```
+
+## Nota 163
+
+Junto a: `` const defs = [ ``
+
+```text
+El tooltip va solo en "lo mas barato" porque es la unica de las dos
+que sorprende: ordena por el tramo pendiente MINIMO mientras la ⏱ de
+la tarjeta enseña el MAXIMO, asi que la primera de la lista puede
+llevar un ⏱ de 5 h y parecer un error. La de urgencia ordena por
+fecha y nadie espera que coincida con un tiempo, no necesita nota.
+```
+
+## Nota 164
+
+Junto a: `` function _rachaASalvo(c) { ``
+
+```text
+A SALVO ES «YA RECLAMADO», y nada mas. Con el tiempo hecho pero sin cobrar la
+racha todavia se puede perder —`ends_at` es el plazo de RECLAMO, no el de ver—,
+asi que ese estado cuenta como riesgo. Y un `status` que no conozcamos tampoco
+se presume a favor: es la direccion en la que equivocarse solo cuesta un aviso
+de mas, nunca una racha.
+```
+
+## Nota 165
+
+Junto a: `` const RECHARGE_BOLT_URL = 'https://static.kick.com/gamification/streaks/recharge-bolt.svg'; ``
+
+```text
+EL RAYO AZUL, junto a «Racha xN», como en el menu de la cuenta de Kick (pedido el
+2026-12-01). El icono es el SUYO —`recharge-bolt.svg`, el mismo <img> que pinta
+Kick— y el color el de su cifra (rgb(50, 220, 255), medido ese dia), para que se
+reconozca de un vistazo como lo mismo. Si el SVG no carga, cae al ⚡ de texto.
+
+Con saldo 0 se pinta igual, apagado: «no te queda ninguna» es justo lo que
+conviene saber antes de jugarte la racha. Sin dato —la ruta vieja no lo trae— no
+se pinta nada, que no es lo mismo que cero.
+```
+
+## Nota 166
+
+Junto a: `` function _bateriaRacha(dias) { ``
+
+```text
+LA BATERIA VERDE, en lugar de los galones (pedido el 2026-12-08). Es la SUYA: el
+mismo <video> que Kick pinta junto a «xN» en el menu de la cuenta, con su misma
+caja de 19×16 y el mismo recorte, para que se reconozca de un vistazo como lo
+mismo, igual que el rayo de al lado. Sin numero —o con la racha a cero— va
+apagada en gris: una bateria verde ahi afirmaria una racha que no se sabe o que
+no hay. Si el video no carga, cae al 🔋 de texto.
+```
+
+## Nota 167
+
+Junto a: `` if (!yaAbierto) _closeRewardDialog(_getOpenRewardDialog()); ``
+
+```text
+Guardar y repintar NO se hace aqui: lo hace `_onStreakReady`, que es
+por donde entra tambien la racha que llega cuando abres el cofre tu.
+Dos sitios haciendo lo mismo acabarian divergiendo.
+
+Se cierra lo que hayamos abierto NOSOTROS. Si el modal ya estaba
+abierto cuando llegamos, es que lo abriste tu y no se toca.
+```
+
+## Nota 168
+
+Junto a: `` let _rachaEnfocada = ''; ``
+
+```text
+Y EL FOCO VA POR SU CUENTA, con su propia marca y EN MEMORIA. Son dos reglas
+distintas y mezclarlas se notaria en los dos sentidos:
+  · el sonido no puede repetirse al recargar, porque es intrusivo;
+  · el foco SI tiene que volver a ponerse en cada carga mientras la racha siga
+    sin salvarse, silenciada o no, porque eso es lo que se pidio: que el panel
+    se plante ahi hasta que la salves. Lo que no hace es robar la solapa en
+    cada repintado —ahi las otras tres dejarian de poder usarse—, y por eso la
+    marca existe: una vez por carga y otra cuando la racha vuelve a estar en
+    juego (el relevo de las 18:00 con la pestaña abierta).
+```
+
+## Nota 169
+
+Junto a: `` if (!_enDrops()) return; ``
+
+```text
+EN RIESGO NO ES LO MISMO QUE SONANDO. `_dailyReminderState()` dice si la
+racha sigue en juego —silenciada o no—, y es eso lo que manda el foco; el
+sonido lo manda la alerta sin silenciar. Confundirlos dejaba de plantar el
+panel en cuanto pulsabas el 👁️, que es justo lo contrario de «el aviso
+sigue activo hasta que se salve».
+Fuera de /drops no se gasta la marca: el aviso sonara al volver.
+```
+
+## Nota 170
+
+Junto a: `` const enJuego = _dailyReminderState(); ``
+
+```text
+LOS MINUTOS VISTOS, que es lo unico que decia la fila y el medidor no. Al
+quitar la fila habrian desaparecido, y son el dato accionable: dicen cuanto
+te queda de stream para salvar el dia. Va en crudo —«14/60 min»— y no con la
+frase de `dailyStreakReminder`, que es una oracion entera y aqui convive con
+otras tres cosas en la misma linea.
+
+Solo cuando la racha esta en juego: `_dailyReminderState()` contesta null en
+cuanto el reto esta hecho o cobrado, y entonces un «60/60» no añadiria nada
+que no diga ya «a salvo hoy».
+```
+
+## Nota 171
+
+Junto a: `` if (dias === null) { ``
+
+```text
+SIN NUMERO, LA FILA ES UN BOTON. La racha solo viaja cuando la pagina abre
+el modal del cofre, asi que si hoy no lo has abierto no hay nada que
+interceptar y hay que provocarlo. Eso ABRE ALGO, o sea que lo pides tu: la
+fila lo dice con el cursor y con su aviso, y una vez leido se guarda con el
+dia y no vuelve a hacer falta hasta mañana.
+```
+
+## Nota 172
+
+Junto a: `` row.setAttribute('data-streak-open', '1'); ``
+
+```text
+CON NUMERO, LA FILA ABRE EL MODAL DEL COFRE, igual que su baldosa en el
+inventario. Pedido el 2026-09-23: el medidor habla del cofre —cuando se
+reinicia, si esta a salvo— y el sitio donde Kick cuenta eso mismo es su
+modal, asi que una fila que lo resume y no lleva a el se lee como rota.
+Es el mismo camino que la baldosa (`_openDailyRewardModal`), que NO
+reclama en ningun estado: solo abre, y en movil pasa por el menu de la
+cuenta. Aqui no se cierra solo, al reves que en `_pedirRacha`: lo has
+abierto para mirarlo.
+```
+
+## Nota 173
+
+Junto a: `` if (!ya.seenDay) ya.seenDay = _diaLocal(Number(ya.updatedAt) || Date.now()); ``
+
+```text
+`updatedAt` es el instante en que se marco vista (es lo que
+escribe markNotificationSeen, y el refresco del texto de arriba no
+lo toca). Se apunta el dia la primera vez que se ve marcada, para
+que las alertas que ya estaban guardadas antes de esto entren sin
+dispararse de golpe.
+```
+
+## Nota 174
+
+Junto a: `` _scheduleWindowRollover(_dailyWatchChallenge()); ``
+
+```text
+Ya no hay una tira propia que encender y apagar: la racha es una fila de la
+pestaña 🔔, asi que actualizarla es repintar esa pestaña. Y el repintado se
+encarga tambien del titulo del navegador y del pitido, que se piden SIEMPRE
+—tanto si hay aviso como si no— porque es el mismo sitio el que los pone y
+los quita: saliendo antes, la marca 🔥 se quedaria puesta despues de la ×.
+
+El relevo se (re)arma con el reto que haya EN MEMORIA y no con el estado:
+ese viene a null tambien cuando lo silenciaste con la ×, y entonces el dia
+siguiente se quedaria sin despertador.
+```
+
+## Nota 175
+
+Junto a: `` _renderClaimedInventorySoon(); ``
+
+```text
+Y se repinta la rejilla YA. El barrido de arriba no enseña
+nada por si mismo —en esta pestaña `doHide` va a false, que es
+lo que la deja ser un escaparate— y lo unico que esconde los
+bloques de Kick es haber terminado de pintar la nuestra, que
+sin esto no vuelve a pasar hasta que el barrido agota sus 15
+intentos (9 s) o hasta recargar. Reportado el 2026-08-22:
+marcar la casilla aqui no cambiaba nada hasta refrescar.
+```
+
+## Nota 176
+
+Junto a: `` _restoreCheckboxHidden(); ``
+
+```text
+Quitarla ya no recarga, igual que en campañas y en el inventario
+de Twitch. Vuelve lo que el barrido escondio —solo cuando la
+pestaña traia barras: con el escaparate de hoy no esconde nada—,
+un barrido en marcha deja de reclamar en su siguiente vuelta
+(ver `modo` en cleanInventory), y la rejilla se repinta para
+quitar del cofre el «se reclama solo», que ya no es verdad.
+```
+
+## Nota 177
+
+Junto a: `` _dropsReviewInProgress = true; ``
+
+```text
+Y en cerradas, por lo mismo: ahi tambien quedan botones de reclamar
+(ver _finishReviewOutsideClaimed). Sin esto, marcar la casilla
+estando en esa pestaña guardaba el ajuste y nada mas, y la
+recompensa se quedaba sin cobrar hasta recargar.
+
+Apagarla no lleva recarga ni devuelve nada: en cerradas el barrido
+no esconde, solo reclama.
+```
+
+## Nota 178
+
+Junto a: `` if (perPara > 1 && out.length > 1 && sentences.length % perPara === 1) { ``
+
+```text
+Una frase sola al final se va con el parrafo anterior. Con un numero impar
+de frases el agrupado la dejaba suelta, y desde la 1.3.0 la suelta era
+«16 idiomas.» —en 15 de los 16 idiomas de Twitch—, un parrafo de dos
+palabras que parecia un resto. Cada frase que se añade cambia la paridad,
+asi que no vale con cuadrar el texto: lo arregla el agrupado.
+```
+
+## Nota 179
+
+Junto a: `` if (!negative) removeNotificationsNotInKeywords(updated); ``
+
+```text
+Quitar una negativa solo puede AÑADIR coincidencias,
+asi que no hay nada que purgar.
+Una positiva se purga con la lista que QUEDA, como la
+edicion en bloque: borrar todo aviso cuyo titulo contiene
+la quitada se llevaba los que otra keyword sigue cubriendo
+("rust" y "rust console"), y volvian como nuevos con pitido.
+```
+
+## Nota 180
+
+Junto a: `` _onStreakReady = () => { ``
+
+```text
+La racha, venga de donde venga. Son DOS caminos y los dos acaban aqui: el
+nuestro —pulsar la fila del medidor, que abre y cierra el cofre— y el tuyo,
+abrir el cofre a mano. Sin este enganche el segundo se veria en la sesion y
+no se guardaria, asi que mañana volveriamos a abrir el modal teniendo el
+dato leido hoy.
+```
+
+## Nota 181
+
+Junto a: `` if (Number.isFinite(_kickStreakDays)) setTimeout(() => _onStreakReady(), 0); ``
+
+```text
+Y LA QUE YA LLEGO. Desde que la pagina pide la racha al cargar (ver
+_kickStreakDays), la respuesta puede pasar por el interceptor antes de que
+exista el panel, y entonces no habia callback que la guardara: se pintaba
+en esta pagina —`_rachaDias` lee la variable— pero no quedaba guardada
+para las que no la piden. Se hace por el mismo camino, sin duplicarlo.
+```
+
+## Nota 182
+
+Junto a: `` const abiertos = document.querySelectorAll( ``
+
+```text
+Y los MENUS, que van aun mas arriba: el de la cuenta y el de «Obtén KICKs» son
+poppers de Radix colgados de <body> con `z-dropdown` = 701 (medido el
+2026-10-15), por encima de los dialogos. Se exige el contenido en
+`data-state="open"`: los tooltips de Radix usan el mismo popper con
+`delayed-open`, y por un tooltip no hay que mover nada.
+```
+
+## Nota 183
+
+Junto a: `` setInterval(_cerrarRevelacionDeRecompensa, 1000); ``
+
+```text
+Y el «¡Reclamado!» ademas por reloj. Reportado el 2026-10-15 en movil: no se
+cerraba. El dialogo es el mismo que en escritorio, pero Kick lo monta con su
+portal de pantalla completa (`data-fullscreen-portal-owner`), y si lo mete en
+un contenedor que ya estaba, a <body> no se le añade nada y este observer —que
+no mira el subarbol, a proposito— no se entera. Una consulta por segundo, y
+solo hace algo en /drops/rewards con la casilla puesta: fuera de ahi sale en
+la primera linea.
+```
+
+## Nota 184
+
+Junto a: `` const header = node.querySelector('button[data-radix-collection-item]') || ``
+
+```text
+DOM viejo: la cabecera del acordeon de Radix, que ya lleva el titulo dentro.
+
+`button[aria-expanded]` hay que acotarlo: en el DOM nuevo no hay acordeon y
+ese atributo lo llevan los 18 botones "More details" de la pagina, que abren
+un dialogo. Sin el descarte, enfocar una campaña te dejaba mirando un boton
+de dentro de su tarjeta. Se distinguen por aria-haspopup, que es lo que dice
+que abren otra cosa en vez de desplegar la suya.
+```
+
+## Nota 185
+
+Junto a: `` let card = tarjetas.find(c => tituloDe(c) === wanted); ``
+
+```text
+El titulo exacto primero. Y si no, el JUEGO —lo de antes del « - »—, porque la
+misma campaña no se titula igual en las dos paginas: la tarjeta que pulsaste
+pudo salir de la API («KICK - 11 expired drops») y al llegar la pinta el DOM
+(«KICK»). Solo si en esa solapa hay UNA tarjeta de ese juego: con dos, marcar
+la primera seria adivinar.
+```
+
+## Nota 186
+
+Junto a: `` const wanted = _fold(String(target.title).toLowerCase()); ``
+
+```text
+Se busca entre lo escaneado para recuperar el NODO —el destino guardado
+solo lleva el titulo, porque los ids se reparten de nuevo en cada
+escaneo— y a partir de ahi se enfoca con la misma regla que un clic
+estando ya en la pagina. Si no esta ni escaneado ni como encabezado
+suelto, no se hace nada: mejor quedarse arriba que saltar a la campaña
+equivocada.
+```
+
+## Nota 187
+
+Junto a: `` function _findPageNodeByCampaignName(name) { ``
+
+```text
+Busca en la pagina el encabezado que se llama EXACTAMENTE asi. Sirve para las
+sub-campañas, que no tienen entrada propia en lo escaneado.
+
+Devuelve el encabezado y no la tarjeta que lo contiene: es lo que hay que dejar
+a la vista, y una tarjeta puede medir varias pantallas.
+```
+
+## Nota 188
+
+Junto a: `` const drops = (entry && entry.drops) || []; ``
+
+```text
+Los tramos salen de _apiDropNames, que va indexado por CATEGORIA (juego) Y
+ESTADO, y ACUMULA las sub-campañas de ese juego que esten en ese estado. Asi
+que esta lista puede mezclar recompensas de varias sub-campañas bajo un solo
+titulo: es lo mismo que enseña el badge de la tarjeta, no una lista de una
+sub-campaña concreta. Lo que ya no mezcla son las de OTRO estado.
+```
+
+## Nota 189
+
+Junto a: `` const seen = new Set(); ``
+
+```text
+Los tramos van SIN las marcas de reclamado ni de ganado: eso es tuyo, no
+de la campaña, y a quien se lo mandas no le dice nada —o peor, le dice que
+ya lo tiene—. Se comparte lo que reparte, no como vas tu.
+
+Se reutiliza `label`, que ya trae el coste formateado desde
+fetchDropsFromAPI, en vez de volver a dividir los minutos por 60 aqui: es
+una sola forma de escribir el coste, y ademas hace que el texto copiado
+diga exactamente lo mismo que el badge que tienes delante. Deduplicar por
+`label` cubre nombre y coste de una vez.
+```
+
+## Nota 190
+
+Junto a: `` function _createShareButton(campaign) { ``
+
+```text
+Se copia TEXTO y no una imagen de la tarjeta. Se intento con html2canvas y no
+puede ser: las imagenes de las recompensas vienen de otro origen
+(ext.cdn.kick.com), asi que el lienzo queda contaminado y toDataURL lanza
+SecurityError. Y el texto es mejor de todas formas: se busca, se cita y el
+enlace se pulsa.
+```
+
+## Nota 191
+
+Junto a: `` _goToCampaignTab(campaign, true); ``
+
+```text
+Y si no esta en esta pagina, vive en otra pestaña: se va alli y se
+enfoca al llegar. El destino se guarda en GM_setValue y no en una
+variable porque las pestañas de Kick RECARGAN la pagina: nada de esta
+ejecucion sobrevive al clic (ver _focusPendingCampaign).
+
+Y con la marca de que salio de una TARJETA DEL PANEL: al recargar, el
+panel se construye de cero y su lista vuelve arriba del todo, asi que la
+tarjeta que acabas de pulsar se perderia de vista (ver _aplicarFocoPanel).
+```
+
+## Nota 192
+
+Junto a: `` if (seenSubNames && seenSubNames.size && ``
+
+```text
+Segunda clave, para las campañas que el titulo no puede cruzar: si
+esta entrada ES la unica sub-campaña de un grupo que YA esta delante
+como tarjeta del DOM, no vuelve a entrar. Es identidad y no parecido
+—el nombre completo de la campaña, tal cual, en las dos fuentes— asi
+que no afloja la comparacion exacta de titulos: le añade otra
+igualdad. Que el conjunto traiga solo los grupos de una sola
+sub-campaña se decide al componerlo, en renderResults, que es donde
+esta explicado el porque.
+```
+
+## Nota 193
+
+Junto a: `` const scannedSubNamesTodos = new Set( ``
+
+```text
+Y TODOS los nombres de sub-campaña que hay delante, sin el corte de arriba.
+Este conjunto contesta a otra pregunta: no «¿es esta entrada la misma cosa
+que esa tarjeta?» sino «¿estan ya delante las campañas de las que habla esta
+entrada?». Hace falta desde que la entrada se parte por estado, porque el
+titulo ya no puede contestarla: un juego con dos entradas y una sola tarjeta
+en la pagina puede ser dos cosas distintas —la misma campaña que las dos
+fuentes clasifican distinto, o una sub-campaña mas que la pestaña no enseña—
+y lo unico que las separa es si la pagina tiene ya esos nombres.
+```
+
+## Nota 194
+
+Junto a: `` const pending = notifs.filter(n => !n.seen && n.changed && n.kind !== 'daily'); ``
+
+```text
+LA RACHA YA NO ES UNA FILA. Sigue siendo una notificacion del mismo almacen
+—de ahi salen la cuenta de la solapa, la del titulo y su «visto»— pero lo que
+se PINTA es el medidor, que dice lo mismo y ademas dice cuanto llevas
+encadenado y cuando se reinicia. Dos maneras de contar lo mismo, una encima
+de la otra, era la peor de las dos.
+
+Y el medidor NO se puede descartar: se queda en «en riesgo» hasta que la
+racha este a salvo (decidido el 2026-09-22). Lo que si se descarta es el
+ruido —el pitido y la cuenta—, con el 👁️ que lleva el propio medidor.
+```
+
+## Nota 195
+
+Junto a: `` const medidor = _streakMeterRow(); ``
+
+```text
+EL MEDIDOR VA ANTES DEL CORTE, y eso es deliberado: cuando la racha esta
+a salvo NO hay aviso pendiente —el aviso es justo lo que se apaga al
+reclamar— asi que puesto debajo del corte no se veria nunca en el unico
+estado en el que dice algo bueno.
+
+Aqui NO se pide el dato. Pedirlo abre el modal del cofre, y este render
+corre solo al cargar y cada vez que cambia cualquier notificacion: una
+pagina que abre y cierra ventanas por su cuenta no es lo que se pidio. Lo
+dispara un clic tuyo sobre la propia fila (ver _pedirRacha).
+```
+
+## Nota 196
+
+Junto a: `` if (pending.length === 0) { ``
+
+```text
+El corte va por las FILAS y no por la cuenta: con la racha pendiente pero
+sin ninguna campaña que avisar, `alertas` vale 1 y filas hay cero, asi que
+por la cuenta se pintaba la cabecera de «marcar todas» sobre una lista
+vacia. Lo que se dice aqui es que no hay campañas nuevas, y eso es cierto
+tenga o no la racha pendiente: el medidor ya esta pintado arriba.
+```
+
+## Nota 197
+
+Junto a: `` function _snapshotFieldsOf(drop) { ``
+
+```text
+Los campos que entran en el snapshot son los que definen "la campaña
+cambio". Se proyectan de forma explicita en vez de serializar el drop
+entero: los objetos de _apiDropNames llevan ademas identidad (rewardId) y,
+sobre todo, NO puede entrar aqui nada que dependa del usuario. Si el
+estado de reclamado formara parte del snapshot, reclamar un drop marcaria
+su campaña como cambiada y levantaria un 🔔 falso cada vez.
+```
+
+## Nota 198
+
+Junto a: `` const rs = _routeStatus(); ``
+
+```text
+QUE secciones rehace este escaneo. En el DOM viejo las tres convivian en
+/drops/all-campaigns y se rehacia todo de una vez. En el nuevo cada una
+tiene su pestaña y el recorrido las visita de una en una: si el escaneo de
+/coming-soon vaciara tambien las abiertas —sus tarjetas, sus ids y sus
+marcas—, el panel se quedaria a medias en cuanto cambiaramos de pestaña.
+```
+
+## Nota 199
+
+Junto a: `` document.querySelectorAll('.kick-drop-page-mark').forEach(el => { ``
+
+```text
+Las marcas de la pagina (⏳ y 🔔) se borran enteras y se vuelven a
+poner: asi se van solas las de campañas que dejaron de correr prisa
+—la reclamaste, o cruzo el umbral— sin llevar la cuenta de cual habia
+en cada nodo. Se filtran por el mismo sufijo, que la marca guarda en
+data-notif-id.
+```
+
+## Nota 200
+
+Junto a: `` const newGameGroups = _dropsQuery(SEL_GAME_GROUP) ``
+
+```text
+STEP 2a: DOM nuevo — grupos planos, un div por juego. Van primero y por
+su propio selector en vez de caer al barrido generico del final: ese
+barrido pasa por CADA `.bg-surface-base`, o sea tambien por las
+tarjetas de sub-campaña, y aunque processCampaignNode las descarta, es
+mejor no depender de ese descarte para no duplicar tarjetas del panel.
+```
+
+## Nota 201
+
+Junto a: `` if (_isClaimedPage()) return; ``
+
+```text
+Y nada de la pestaña de reclamados. Ahi no hay campañas que clasificar
+—todo lo que se ve es lo ya conseguido— pero SI hay tarjetas con la
+misma forma que las de campañas. Si el escaneo llega hasta aqui es
+porque el salto a la pestaña de campañas no se completo: la navegacion
+de la SPA puede tardar mas que los 2 s que espera _startDropsPolling.
+Sin este corte, esas campañas ya cerradas se pintan de verde como
+ABIERTAS y encima levantan la alarma de "campaña nueva".
+```
+
+## Nota 202
+
+Junto a: `` if (_isNewCampaignCard(node)) return; ``
+
+```text
+Kick anida las sub-campañas dentro del bloque del juego. Se pinta UNA
+tarjeta por juego y las sub-campañas salen como badges de la API, asi
+que hay que saltarse el nodo de la sub-campaña; si no, se duplica como
+tarjeta propia (p. ej. "Kick + Rust Wallpaper Pack" al lado de "Rust -
+Facepunch Studios", que casan las dos con la keyword "rust").
+
+Son dos formas distintas del mismo nodo:
+  DOM nuevo: la tarjeta .border-outline-decorative.
+  DOM viejo: el titulo era un <div class="break-words text-base font-bold">.
+```
+
+## Nota 203
+
+Junto a: `` if (!routeStatus && status === 'active') { ``
+
+```text
+Fallback: Y-position approach if DOM walk didn't find a classifying h1.
+Section order on the page is: open (top) -> upcoming -> closed (bottom).
+Solo aplica al DOM viejo: se apoya en que las secciones esten apiladas en
+una misma pagina, y en el nuevo la ruta ya dio la respuesta. Ademas
+getBoundingClientRect() devuelve ceros dentro de una pestaña oculta, asi
+que ahi el orden vertical no significa nada.
+```
+
+## Nota 204
+
+Junto a: `` const innerCard = _isNewGameGroup(node) ``
+
+```text
+Apply highlight styles to the individual campaign node (not the parent container)
+On Kick, each campaign is a div[data-state] inside a shared div[data-orientation="vertical"]
+If node has .bg-surface-base inside, style that; otherwise style the node itself
+
+El grupo del DOM nuevo se resalta ENTERO y por eso se excluye de ese
+rebusque: el grupo ya es `.bg-surface-base`, asi que buscar la clase
+hacia dentro devolveria la primera tarjeta de sub-campaña y el borde
+verde acabaria alrededor de una sola sub-campaña en vez del juego.
+```
+
+## Nota 205
+
+Junto a: `` const matchedKeywords = _matchedPositiveKeywords( ``
+
+```text
+Matched keywords. Cuando la fila entro por la API, las etiquetas salen del
+texto con el que ESA entrada paso el filtro: sobre el texto de la fila no
+saldria ninguna —«rage» no esta en «Slots & Casino - Stake.com»— y una
+tarjeta sin etiqueta es una tarjeta que no explica por que esta ahi. Es el
+mismo criterio que ya usan las tarjetas que vienen solo de la API.
+```
+
+## Nota 206
+
+Junto a: `` const viva = _apiDataReady ? _findEntryForTitle(displayTitle, 'active') : null; ``
+
+```text
+PERO EL AVISO ES DEL JUEGO, NO DE LA CAMPAÑA: un juego con una abierta y
+una proxima a la vez escribe el mismo titulo en las dos pestañas, y
+borrar aqui su aviso ya visto lo hacia volver como nuevo —con pitido— al
+pasar otra vez por abiertas. Se queda si la API dice que el juego tiene
+una abierta; y sin API, si ya estaba visto, que no alerta y no se sabe.
+```
+
+## Nota 207
+
+Junto a: `` if (gameNameEl && gameNameEl.parentElement) { ``
+
+```text
+Marcas sobre la propia tarjeta de Kick, para que la prisa y el cambio
+se vean haciendo scroll y no solo dentro del panel. Van como HERMANAS
+del titulo y nunca dentro: el titulo se relee con textContent en cada
+pasada, asi que un hijo acabaria colandose en el texto que se compara
+con las keywords y en el nombre de la campaña. Se insertan en orden
+inverso al que se leen, porque cada una entra pegada al titulo y
+empuja a la anterior.
+```
+
+## Nota 208
+
+Junto a: `` const PROGRESS_TIMEOUT_MS = 20000; ``
+
+```text
+Fetch claimed inventory — uses intercepted data if available, else GM_xmlhttpRequest with captured auth token
+UNA PETICION A /drops/progress EN VUELO, COMO MUCHO. La rejilla de reclamados la
+reintenta cada segundo (ver _renderClaimedInventorySoon), y cada repintado de
+Kick arranca otra cadena: sin esta guarda, una respuesta lenta o un error
+apilaban peticiones repetidas. Una forzada (tras reclamar) que llega con otra en
+vuelo no se pierde: se lanza al volver la que habia, que puede ser de antes.
+```
+
+## Nota 209
+
+Junto a: `` if (!force && _claimedInventoryReady) { ``
+
+```text
+If interceptor already captured the data, just render.
+`force` se salta este atajo: despues de reclamar, lo que tenemos guardado
+dice justo lo contrario de lo que acaba de pasar (ver _scheduleProgressRefetch).
+Basta con que el dato haya llegado: cero reclamados es una respuesta
+valida, no un dato que falte (ver el corte de _renderClaimedInventory).
+Exigiendo ademas que hubiera alguno, una cuenta sin nada cobrado repetia
+la peticion en cada vuelta del reintento.
+```
+
+## Nota 210
+
+Junto a: `` function _ensureProgressData(attempt = 0) { ``
+
+```text
+Asegura que la data de /drops/progress este cargada estando en la vista de
+campañas, donde la propia pagina no la pide (solo la pide el inventario) y
+sin ella no se puede saber que drops estan ya reclamados. El token lo captura
+el interceptor de la primera peticion autenticada de Kick, que puede no haber
+ocurrido todavia: por eso reintenta unas cuantas veces antes de rendirse. Si
+nunca llega, no pasa nada visible — los badges se quedan sin marcas.
+```
+
+## Nota 211
+
+Junto a: `` const won = (claimed && c.winner && (c.winner.card_url || c.winner.thumbnail_url)) || ''; ``
+
+```text
+La carta, o la miniatura si no hay carta. El cofre diario reparte emotes con
+su carta (`card_url`) y su escudo (`thumbnail_url`), y se prefiere la carta,
+que es lo que enseña Kick. El de evento no: el «Trick or Treat» cobrado el
+2026-10-23 traia `card_url: ""` y la imagen solo en `thumbnail_url`
+(content.kick.com/public/rewards/thumbnails/…), y sin este respaldo la baldosa
+seguia enseñando el cofre despues de cobrarlo.
+```
+
+## Nota 212
+
+Junto a: `` const { caja: imgWrapper, img } = _cuadroDeImagen('contain'); ``
+
+```text
+LAS DOS VAN ENTERAS (`contain`), y desde el 2026-09-17 tambien la carta que
+toca. El cofre ya iba asi porque lleva su propio margen negro; la carta iba
+recortada (`cover`) por parecerse a las de recompensa, y no se parece: las
+de Kick son cuadradas de origen y la carta viene mas alta que ancha, asi que
+recortarla en un cuadro le corta arriba y abajo justo el marco y el nombre,
+que es lo unico que dice cual te toco.
+```
+
+## Nota 213
+
+Junto a: `` if (!claimed && !claimable) { ``
+
+```text
+LA BARRA DE PROGRESO, con el marcado exacto de Kick (verificado en
+docs/dom-campaigns-progress-2026-08.html): al fondo del recuadro de la
+imagen y a caballo de su borde con `translate-y-1/2`, que es donde la pone
+el en sus baldosas de drop. Se copia su forma en vez de inventar una para
+que la baldosa del cofre se lea como una mas de la pagina y no como un
+parche encima.
+
+Solo mientras se acumula. Cumplido el tiempo, lo que hay que mirar es el
+boton de cobrar, y una barra al 100% al lado solo le quita sitio.
+```
+
+## Nota 214
+
+Junto a: `` const existing = document.getElementById('kick-claimed-inventory'); ``
+
+```text
+NO se sale por «cero drops reclamados»: desde que el cofre diario es una
+baldosa mas, la rejilla puede tener algo que enseñar sin un solo drop
+cobrado —una cuenta nueva, o cualquiera antes de su primer reclamo—.
+Quien decide si hay contenido es el corte de mas abajo, que cuenta las dos
+cosas. Reportado el 2026-08-22: con la pestaña vacia el cofre no aparecia.
+```
+
+## Nota 215
+
+Junto a: `` const chestCards = [_dailyChestCard(), ..._eventChestCards()].filter(Boolean); ``
+
+```text
+La tarjeta del cofre diario, si toca. Se pide ANTES del corte de "no hay
+nada reclamado" porque cuenta como contenido: con la casilla marcada lo de
+Kick se esconde, y salir aqui dejaria la pestaña en blanco teniendo algo
+que enseñar.
+Detras, los de evento: el diario se queda donde estaba, a la cabeza.
+```
+
+## Nota 216
+
+Junto a: `` if (!reclamadoSection) { ``
+
+```text
+Y con CERO reclamados no hay ningun grupo del que colgarse: la pestaña
+trae solo el estado vacio de Kick («No claimed campaigns yet»). Ese pasa a
+ser el ancla, y se reconoce por `data-testid`, que es la unica marca
+estable de ese bloque —no depende de ninguna clase de Tailwind ni del
+idioma del cartel—.
+```
+
+## Nota 217
+
+Junto a: `` const header = document.createElement('h1'); ``
+
+```text
+Encabezado de la seccion. En el DOM viejo iba comentado a proposito
+porque el <h1> "Reclamado" de Kick quedaba justo encima y lo repetia.
+Ahora ese encabezado no existe —y con la casilla marcada, los bloques de
+Kick se esconden—, asi que sin esto la rejilla aparece sin decir que es:
+una parrilla de imagenes colgando de la nada.
+```
+
+## Nota 218
+
+Junto a: `` _dropsQuery('[data-testid="empty-state-root"]').forEach(vacio => { ``
+
+```text
+Y el estado vacio de Kick, que solo esta ahi cuando no tienes ni un drop
+reclamado. Si hemos llegado hasta aqui es que la rejilla SI tiene algo que
+enseñar —el cofre—, asi que dejarlo pondria un «No claimed campaigns yet»
+a pantalla completa encima de algo que hay, y empujaria la baldosa fuera
+de la vista. Vuelve solo, como todo lo demas, por `data-kick-hidden`.
+```
+
+## Nota 219
+
+Junto a: `` function _restoreKickClaimedBlocks() { ``
+
+```text
+Este SI pregunta al documento entero, y no es un descuido: deshace lo nuestro.
+Lo que se escondio hay que poder devolverlo aunque hoy caiga fuera del area
+de drops —una version anterior pudo esconderlo desde otro sitio—; acotarlo
+seria dejar escondido para siempre lo que quedara fuera. Vale igual para el
+borrado de ids drop-match-* y de las marcas de pagina al empezar el escaneo.
+```
+
+## Nota 220
+
+Junto a: `` let _kickCampaigns = {}; ``
+
+```text
+campaignName -> { progress_units, rewards: [...] }
+Indexar por reward.name colisiona: una sola campaña tiene varias rewards
+con el mismo `name` y distinto `required_units` (e.g. "x1 entry" / "x10
+entries" repetidos en ED'S DROP). Por eso indexamos por campaña; la
+reward concreta se busca por (name + required_units) al resolver.
+```
+
+## Nota 221
+
+Junto a: `` function formatHoursMinutes(totalMinutes) { ``
+
+```text
+Desde 24 h, con DIAS: «157h 22m» obligaba a dividir de cabeza, y pasa a
+«6d 13h 22m». Pedido el 2026-11-29 para el modal del drop en curso; va aqui y
+no solo alli porque el tooltip, el «te faltan» y la ⏱ dicen la misma cifra, y
+un dato escrito de dos formas acaba pareciendo dos datos.
+
+Solo `d`, sin semanas ni años, y es a proposito: d/h/m se leen igual en los 16
+idiomas —h y m ya iban sin traducir a ninguno—, mientras que una semana pediria
+su letra en cada idioma (w, sem, Wo., нед…). Y un año de visualizacion no lo
+pide ningun drop. Las partes a cero se callan: «1d», «2d 5m».
+```
+
+## Nota 222
+
+Junto a: `` function _parseKickLiTime(li) { ``
+
+```text
+Lee el tiempo que muestra el LI y dice QUE tiempo es. Kick usa dos formatos
+para el mismo dato y significan cosas opuestas:
+  - "7% de 1 h"       -> el tiempo es el TOTAL requerido del tier.
+  - "49 min to unlock"-> el tiempo es lo que FALTA (total - visto).
+El discriminante es el "%": solo el formato viejo lo trae. Tomar el segundo
+como total daba "550 / 49 min · 1122%" y "restante 0m" en una campaña con
+550 min vistos de 600. Combina horas+minutos cuando vienen los dos.
+```
+
+## Nota 223
+
+Junto a: `` function _rewardNameOfLi(li) { ``
+
+```text
+El nombre de la recompensa de un `<li>`. Se lee con `_collapse` y no con
+`.trim()` porque Kick lo parte en varias lineas dentro del span («PGS\n 9
+Comic Boom (Spray)») y la API lo devuelve con un espacio: recortado nada mas,
+las dos cadenas son el mismo texto y no se reconocen.
+
+Los tres selectores son las tres formas que ha tenido: `span.line-clamp-3` es
+la de agosto de 2026 —y la unica que aparece en los cinco volcados nuevos—, y
+las dos de `font-bold` son del DOM viejo. Ojo con leerlo como una prioridad:
+una lista de selectores NO la tiene, gana el primero en orden de documento.
+```
+
+## Nota 224
+
+Junto a: `` const parent = list.parentElement; ``
+
+```text
+El bloque es el padre del <ul> SOLO si de verdad lleva el encabezado
+dentro: asi, si Kick cambia el anidamiento, se esconde la fila a secas
+en vez de subir un nivel a ciegas y llevarse media tarjeta.
+
+Ese encabezado era un <h2> y desde el 2026-11-24 es un <h4> (ver
+_subCampaignNamesOf). Sin el `h4` se escondia solo la fila y
+«Recompensas disponibles» se quedaba encima de un hueco. El <h3>
+NO entra: es el nombre de la sub-campaña, que se queda a la vista.
+```
+
+## Nota 225
+
+Junto a: `` const TIP_SCOPE = '#kick-drops-panel, #kick-claimed-inventory, .kick-drop-page-mark, [data-drop-tooltip-attached], .kick-live-badge'; ``
+
+```text
+Donde vive un aviso nuestro. El panel es un contenedor; las marcas de
+pagina y las filas de progreso viven dentro del DOM de Kick, asi que van
+por su propia marca. Fuera de esto no se toca nada: un `title` de Kick
+sigue saliendo con la caja del navegador, como hasta ahora.
+`#kick-claimed-inventory` es la rejilla de reclamados: la pintamos nosotros
+entera, asi que sus avisos son nuestros igual que los del panel.
+```
+
+## Nota 226
+
+Junto a: `` function _positionTip(anchor) { ``
+
+```text
+Coloca la caja. Dos reglas segun donde viva el control, porque el sitio
+libre no esta en el mismo lado:
+  - En el PANEL, al lado del panel entero y centrada en el control. El
+    panel es estrecho y sus controles van apilados, asi que una caja encima
+    del control taparia al de arriba; anclando al panel todos los avisos
+    salen alineados en la misma columna en vez de bailar. Si a la izquierda
+    no cabe (el panel se puede arrastrar), al otro lado.
+  - En la pagina, encima del control y centrada en el, como cualquier
+    tooltip. Si arriba no cabe, debajo.
+```
+
+## Nota 227
+
+Junto a: `` const ligera = await pedir(base + '/livestream'); ``
+
+```text
+LA RUTA LIGERA, `/livestream`: solo el directo. Medida en el navegador el
+2026-10-03: `{"data":null}` (13 bytes) sin directo, y con directo
+`{"data":{id, slug, session_title, created_at, language, is_mature,
+viewers, category, playback_url, thumbnail}}` (~2,2 KB). El canal entero
+de la ruta de abajo son ~10,5 KB, y ademas trae un `playback_url` con
+token que aqui no hace falta. OJO: aqui los espectadores son `viewers`,
+y en la completa `livestream.viewer_count`.
+```
+
+## Nota 228
+
+Junto a: `` const previo = _estadoCanalKick[slug]; ``
+
+```text
+Un fallo pasajero (429, 5xx, red) conserva lo que ya se sabia, con su
+hora vieja, para que el refresco lo vuelva a intentar el primero. Solo si
+no habia nada pasa a «?».
+Ojo: `null` NO sirve de señal aqui, que es lo que entrega `_conCupo` cuando
+la peticion lanza —un 404— y ese SI se guarda como «?»; confundirlos
+dejaba el 404 sin guardar y pidiendose en bucle.
+```
+
+## Nota 229
+
+Junto a: `` function _estadoEnDialogo(slug, categoriaId) { ``
+
+```text
+EL ESTADO DE UN CANAL PARA LA CAMPAÑA DE ESTE DIALOGO. En vivo con OTRA
+categoria no gana el drop, asi que para el dialogo es «Desconectado», que es lo
+que su aviso ya dice («No esta transmitiendo el juego de esta campaña»). Sin la
+categoria de la campaña, o sin la del directo, no se puede comparar y vale el
+dato tal cual. Ver la nota de LIVE_LISTADO_URL.
+```
+
+## Nota 230
+
+Junto a: `` function _directoAplica() { ``
+
+```text
+SOLO EN CAMPAÑAS ABIERTAS (pedido el 2026-10-05). En proximas y cerradas el
+directo no sirve para nada —ver a un canal no da nada fuera de la ventana de la
+campaña— y cada canal es una peticion. El dialogo no dice de que campaña es,
+pero no hace falta: se abre desde una tarjeta de la pestaña que esta delante, y
+cada pestaña es un solo estado. Se pregunta a la barra y luego a la URL, como
+en `_claimedTabIsFront`, por la rendija de cambiar de pestaña sin recargar.
+Ahi el dialogo se queda como lo pinta Kick: sin marcas —una «…» que nunca
+resuelve diria que algo esta pendiente— y sin reordenar.
+```
+
+## Nota 231
+
+Junto a: `` let candidates = campaign ``
+
+```text
+El total bueno es el `required_units` del API; el estimado del DOM solo
+sirve para elegir CUAL de los tiers es este LI. Hace falta el redondeo
+porque Kick trunca lo que falta ("5 h" por 5 h 50 min), asi que se toma
+el tier mas cercano al estimado en vez de exigir igualdad: con 550 vistos,
+"5 h" -> 850 -> cae en el tier de 900 (15 h) y no en el de 600 (10 h).
+Filtrar por nombre primero acota cuando la campaña repite nombres con
+distinto `required_units` (e.g. "x1 entry" en ED'S DROP).
+```
+
+## Nota 232
+
+Junto a: `` try { setInertOnBodyChildrenExcept(overlay, true); } catch (e) { /* noop */ } ``
+
+```text
+Este modal solo enfoca el boton de cerrar y no tiene bucle de Tab propio
+(a diferencia de los de input y confirmacion): la contencion del foco la da
+el inert, que deja sin foco todo lo que hay detras. Lo deshace
+closeOverlayAnimated, y por eso este modal cierra por ahi y no por una
+funcion propia. Mismo tratamiento que los otros cuatro modales.
+```
+
+## Nota 233
+
+Junto a: `` if (rewardName) li.dataset.dropRewardName = rewardName; ``
+
+```text
+El aviso ya no se engancha aqui: lo pinta el motor por delegacion
+leyendo el `title`, igual que los del panel (ver _initOwnTooltips).
+Aqui solo se deja PUESTO ese `title`, y eso añade algo que antes no
+habia: si la caja fallara, sale el aviso del navegador en su lugar. El
+nombre de la recompensa viaja en el dataset porque el texto se
+recalcula al apuntar —los minutos que faltan cambian mientras ves— y
+ahi ya no hay closure donde leerlo (ver _tipDynamicText).
+```
+
+## Nota 234
+
+Junto a: `` const modo = () => ((type === "expired" || type === "claim") && !cleanExpiredInventoryFlag) ? "" : type; ``
+
+```text
+EL MODO SE LEE EN CADA VUELTA, no se fija al arrancar, por lo mismo que la
+pestaña de abajo: el intervalo vive 9 s y la casilla se puede quitar dentro
+de esa ventana. Con el modo congelado, un barrido lanzado con la casilla
+puesta seguia reclamando —y en reclamados, escondiendo— despues de quitarla.
+Degrada a '' y no se para, porque el barrido tambien engancha el tooltip y
+el modal de progreso, que no dependen de la casilla.
+```
+
+## Nota 235
+
+Junto a: `` if (_kindOfPath() !== tabAlArrancar) { ``
+
+```text
+Y se comprueba ANTES de tocar nada: el cambio de pestaña ocurre entre dos
+vueltas, asi que la primera vuelta de despues tiene que salirse sin haber
+escondido ni reclamado. `finish()` se llama igual para no dejar la revision
+marcada como en curso para siempre —de eso cuelga el cofre, que espera a
+que termine—.
+```
+
+## Nota 236
+
+Junto a: `` const gridPainted = !!document.getElementById('kick-claimed-inventory'); ``
+
+```text
+En el escaparate, esconder lo de Kick NO se decide aqui. Se decide al
+pintar la rejilla (ver _hideKickClaimedBlocks), que es lo unico que sabe
+si de verdad hay algo con lo que sustituirlo. Aqui se hacia por libre y
+por eso la pestaña se quedaba en blanco cuando la rejilla no llegaba.
+
+Lo que si se hace aqui es lo contrario: si la rejilla ya no esta —un
+repintado que se rindio a mitad—, se devuelve lo de Kick. Este barrido
+corre en un intervalo, asi que es el sitio natural para vigilarlo.
+```
+
+## Nota 237
+
+Junto a: `` if (doHide) { ``
+
+```text
+Hide the whole "Expiró" section (heading + all campaigns under it).
+Kick groups already-expired campaigns under a localized <h1> sibling of the campaigns list.
+Solo existe en el DOM viejo: en el nuevo no hay seccion de expirados
+(el unico <h1> de la pestaña dice "Drops"), asi que esto no encuentra
+nada y se queda como compatibilidad.
+```
+
+## Nota 238
+
+Junto a: `` if (_isNewCampaignCard(container)) return; ``
+
+```text
+La unidad de este barrido es el JUEGO, igual que la tarjeta del
+panel. En el DOM nuevo la sub-campaña tambien es
+`.bg-surface-base`, asi que sin este descarte cada juego se
+procesaria una vez por si mismo y otra por cada sub-campaña: doce
+botones ❌ en la pagina de Rust, y un "ocultar" con la granularidad
+equivocada. Sus <li> ya entran por el grupo, que los contiene todos.
+```
+
+## Nota 239
+
+Junto a: `` if (!claimBtn || _faltaVincularCuenta(li)) allClaimedOrComplete = false; ``
+
+```text
+Cuenta como completo para esconder SOLO si se puede
+cobrar. Una barra llena sin boton, o con el boton de una
+campaña sin la cuenta vinculada (ver _faltaVincularCuenta),
+es un premio ganado que la casilla no puede cobrar, y
+esconderlo es esconder lo unico que dice que espera.
+Pedido el 2026-10-27 junto con el de Twitch. Uno ya
+pulsado sigue encontrandose (_actionableButtonsIn no mira
+la marca), asi que esto no frena lo de siempre.
+```
+
+## Nota 240
+
+Junto a: `` const rewardName = _rewardNameOfLi(li); ``
+
+```text
+Attach hover-tooltip + click-modal showing remaining time
+
+El nombre del tier desempata cuando la campaña
+repite minutos entre tramos; sin el,
+`_resolveKickProgress` elige solo por cercania. El
+como se lee esta en _rewardNameOfLi.
+```
+
+## Nota 241
+
+Junto a: `` if (!isClaimed && doClaim && enCerradas) { ``
+
+```text
+Y EN CERRADAS, SIN BARRA, EL BOTON DECIDE SOLO. Una campaña
+cerrada no se da por perdida: lo que caduca es el progreso y
+no lo que ya te ganaste, que sigue cobrandose desde ahi (ver
+_finishReviewOutsideClaimed). La señal es el `aria-label`, y
+solo esa (ver findClaimButtonNoBar).
+```
+
+## Nota 242
+
+Junto a: `` function _indiceDiapositiva(dialog, c) { ``
+
+```text
+El boton del reto `c`. Si no hay carrusel —el modal de antes— o ninguna
+diapositiva lleva su video, el primero habilitado, y si no hay ninguno, el
+primero: es lo que se hacia antes del carrusel.
+La diapositiva del reto `c`, por su video: la `animations.idle_url` de la API
+es el `src` del video del cofre sin el `.webm`. Se mira entre TODOS los videos
+de la diapositiva y no el primero: la del diario lleva antes el de la bateria de
+la racha (`streaks-battery.webm`). -1 si no hay carrusel o no casa ninguna.
+```
+
+## Nota 243
+
+Junto a: `` function _pulsarReclamar(dialog, boton) { ``
+
+```text
+Pulsa un «Reclamar» del carrusel. Si su pie esta oculto, antes trae a la vista
+su diapositiva, para que lo que toca se vea en la diapositiva del cofre que se
+ha cobrado y no en la de otro. El clic no espera a que Kick cambie de pie: cada
+pie es de SU reto —lleva su propia cuenta atras—, asi que el boton oculto cobra
+lo suyo igual. Eso ultimo, pulsar un pie oculto, esta sin ver en el navegador.
+```
+
+## Nota 244
+
+Junto a: `` function _dismissDailyRewardToast() { ``
+
+```text
+Aparte del modal, Kick lanza un toast de sonner ("Daily Reward Unlocked! /
+Claim your Daily Reward") arriba a la derecha, con un boton "Reclamar" y una X.
+Es un <li data-sonner-toast> fuera del dialogo, asi que _closeRewardDialog()
+no lo toca y se queda tapando la UI hasta que el usuario lo cierra a mano.
+Lo cerramos SIEMPRE por la X, nunca por "Reclamar": ese boton abre el modal
+del cofre por su cuenta y se pisaria con nuestro propio flujo.
+El matching es por el icono del cofre (mismo path que el navbar y el dialogo),
+no por texto, para no cerrar toasts ajenos ni depender del idioma.
+```
+
+## Nota 245
+
+Junto a: `` const CHALLENGES_REFETCH_MS = 3000; ``
+
+```text
+Volver a pedir /challenges despues de un reclamo, para que la tarjeta pase a
+"reclamado" —con la ✓ y lo que toco— sin recargar la pagina. Es el mismo apaño
+que la relectura de /drops/progress tras reclamar un drop, y por lo mismo: el
+dato que tenemos en memoria es de ANTES, asi que sin esto la tarjeta seguiria
+ofreciendo un boton de reclamar lo que ya esta cobrado.
+```
+
+## Nota 246
+
+Junto a: `` function collapseAllCampaignAccordions() { ``
+
+```text
+Colapsa todos los acordeones de campaña que esten abiertos para que la
+lista de /all-campaigns arranque compacta. Los acordeones son de Radix UI:
+un click en el <button data-radix-collection-item> togglea data-state entre
+"open"/"closed", asi que solo clickeamos los que esten en "open" (clickear
+uno cerrado lo abriria). Se ejecuta UNA sola vez tras el primer escaneo;
+a proposito no re-colapsamos despues para no pelear con el usuario cuando
+expande una categoria manualmente. Los acordeones que cargan de forma
+diferida (lazy) ya nacen "closed" por default, asi que no hace falta vigilarlos.
+```
+
+## Nota 247
+
+Junto a: `` if (_isInHiddenPanel(node)) return; ``
+
+```text
+Sin el filtro de pestaña oculta esta cuenta se falsea sola: en
+/drops/campaigns sin campañas abiertas, las tarjetas de la pestaña
+de reclamados —que estan en el DOM, escondidas— darian found >= 1 y
+el escaneo se declararia terminado sin haber encontrado nada,
+tapando el aviso de "no hay resultados, edita las keywords".
+```
+
+## Nota 248
+
+Junto a: `` const resultsContainer = document.getElementById("kick-drops-results"); ``
+
+```text
+Este contador de puntos se escribe en el contenedor de resultados,
+que es display:none, asi que NO SE VE. Es como se ha comportado
+siempre, aqui y en el de Twitch, y sigue siendo lo correcto aunque
+el motivo haya cambiado: antes habria quedado un "Buscando........."
+encima del velo del centro —lo probe y repetia lo mismo dos veces—,
+y ahora que el velo no existe repetiria al cartel naranja del panel,
+que es el que dice que se esta buscando. Sacarlo de aqui pide antes
+decidir cual de los dos se va.
+```
+
+## Nota 249
+
+Junto a: `` _rerenderPanes(); ``
+
+```text
+Al RENDIRSE si hay que pintar el panel, y eso es otra cosa que
+el contador de arriba: aqui cada solapa dice lo suyo —"no se
+encontro nada" donde no hay, y las tarjetas de la API donde si—
+y las cuentas de las pestañas quedan puestas. Antes se colgaba
+un mensaje a mano en el contenedor escondido, o sea que no se
+veia, y el panel se quedaba en blanco.
+```
+
+## Nota 250
+
+Junto a: `` if (_isClaimedPage(newPath)) { ``
+
+```text
+Este camino SI corre: cambiar de pestaña en Kick no siempre recarga la
+pagina, y cuando no lo hace es esto lo unico que vuelve a escanear.
+
+El reparto va por lo que ES la ruta y no por descarte. Antes el `else`
+significaba "reclamados", asi que al estrenarse /drops/expired las
+cerradas entraban por ahi: llegabas a la pestaña y se ejecutaba el
+trabajo del escaparate en vez del escaneo, o sea que no se marcaba
+NADA. Y solo pasaba cambiando de pestaña; entrando por la URL directa
+el arranque hace lo correcto y el fallo no se ve.
+```
+
+## Nota 251
+
+Junto a: `` setInterval(_checkDailyReward, 3 * 60 * 1000); ``
+
+```text
+Recompensa diaria (cofre): el chequeo al cargar NO se agenda con un timeout
+ciego, sino que lo dispara _finishDropsReview() cuando termina la revision de
+drops (ver waitForDropsFunction / _startDropsPolling).
+El interval periodico cubre la recompensa que se habilita mientras la pagina
+sigue abierta; _checkDailyReward() igual se abstiene si hay una revision en curso.
 ```
