@@ -7,9 +7,13 @@
 // porque no se veia ningun otro.
 //
 // 'movil-real' monta lo que hay de verdad: el avatar a la vista y ese boton oculto. El
-// modal del arnes es drawer solo si se abrio desde la fila del menu. Tres casos: la
-// baldosa, el automatico y, de control, el escritorio, que tiene que seguir yendo por
-// su boton. Contra 1.3.28 fallan los dos primeros.
+// modal del arnes es drawer solo si se abrio desde la fila del menu. Dos casos: el
+// automatico en movil y, de control, el automatico en escritorio, que tiene que seguir
+// yendo por su boton. Contra 1.3.28 falla el primero.
+//
+// Hasta el 2026-12-17 habia un tercero, el clic en la baldosa del cofre de la rejilla de
+// Reclamados, que abria el mismo modal a mano: Kick retiro esa pestaña y el script su
+// rejilla (nota 256).
 const { run, readFixture } = require('./harness');
 
 const claimed = readFixture('fixture-claimed-panel.html');
@@ -24,8 +28,7 @@ const reto = [{
     window: { starts_at: iso(Date.now() - 6 * hora), ends_at: iso(Date.now() + 6 * hora) }
 }];
 
-// El mismo progreso que el resto de los tests de esta pestaña: dos recompensas ya
-// cobradas, para que la rejilla se pinte y la baldosa del cofre tenga donde ir.
+// El mismo progreso que el resto de los tests del cofre: dos recompensas ya cobradas.
 const progress = [{
     name: 'Kick + Rust Wallpaper Pack', progress_units: 180,
     rewards: [
@@ -40,22 +43,14 @@ const base = {
     challenges: reto,
     progress,
     waitMs: 30000,
-    clickTarjetaCofre: { at: 20000 },
     seed: { kick_show_hide_inventory_expired: true }
 };
 
 (async () => {
     const fallos = [];
 
-    const baldosa = await run({ ...base, cofre: 'movil-real' });
-    console.log('baldosa:', JSON.stringify({ drawer: baldosa.dialogoDrawer, abierto: baldosa.dialogoAbierto, botones: baldosa.botonesPulsados }));
-    if (!baldosa.dialogoAbierto) fallos.push('pulsar la baldosa no abrio ningun modal');
-    else if (!baldosa.dialogoDrawer) fallos.push('pulsar la baldosa abrio el dialogo de ESCRITORIO, no el drawer');
-    if ((baldosa.botonesPulsados || []).some(b => /^daily reward$/i.test(b))) fallos.push('se pulso el boton oculto de escritorio');
-    if (!(baldosa.botonesPulsados || []).some(b => /Recompensas diarias/i.test(b))) fallos.push('no se pulso la fila del menu: ' + JSON.stringify(baldosa.botonesPulsados));
-
     const auto = await run({
-        ...base, cofre: 'movil-real-disponible', clickTarjetaCofre: null,
+        ...base, cofre: 'movil-real-disponible',
         challenges: [{ ...reto[0], status: 'claimable', condition: { type: 'watch_time_minutes', progress: 60, threshold: 60 } }]
     });
     console.log('automatico:', JSON.stringify({ botones: auto.botonesPulsados }));
@@ -63,10 +58,13 @@ const base = {
     if (!(auto.botonesPulsados || []).some(b => /Recompensas diarias/i.test(b))) fallos.push('el automatico no fue por la fila del menu: ' + JSON.stringify(auto.botonesPulsados));
     if (!(auto.botonesPulsados || []).some(b => /claim daily reward/i.test(b))) fallos.push('el automatico no cobro: ' + JSON.stringify(auto.botonesPulsados));
 
-    const escritorio = await run({ ...base, cofre: 'cuenta' });
-    console.log('escritorio:', JSON.stringify({ drawer: escritorio.dialogoDrawer, abierto: escritorio.dialogoAbierto }));
-    if (!escritorio.dialogoAbierto) fallos.push('control: en escritorio la baldosa dejo de abrir el modal');
-    if (escritorio.dialogoDrawer) fallos.push('control: en escritorio salio un drawer');
+    const escritorio = await run({
+        ...base, cofre: 'disponible',
+        challenges: [{ ...reto[0], status: 'claimable', condition: { type: 'watch_time_minutes', progress: 60, threshold: 60 } }]
+    });
+    console.log('escritorio:', JSON.stringify({ botones: escritorio.botonesPulsados }));
+    if (!(escritorio.botonesPulsados || []).some(b => /^daily reward$/i.test(b))) fallos.push('control: en escritorio el automatico dejo de ir por su boton: ' + JSON.stringify(escritorio.botonesPulsados));
+    if ((escritorio.botonesPulsados || []).some(b => /Recompensas diarias/i.test(b))) fallos.push('control: en escritorio el automatico fue a buscar la fila del menu');
 
     console.log(fallos.length ? 'FALLOS: ' + fallos.join(' | ') : 'TODO OK');
     process.exit(fallos.length ? 1 : 0);

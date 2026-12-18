@@ -28,11 +28,13 @@
 //     cuenta atrás. Se pone `disabled` —lo que hace un <button> deshabilitado—, que es
 //     lo que mira `_botonHabilitado`. Si Kick lo marcara de otra forma, este caso no lo
 //     sabría.
-//   · el diálogo AJENO del último caso, que no es un volcado: es la forma mínima de «otro
-//     diálogo de Kick con un botón primario», para comprobar que el cofre se reconoce por
-//     lo que solo tiene el cofre.
 //
-// Contra la 1.3.34 fallan los tres primeros casos: ningún «Reclamar» pulsado.
+// Contra la 1.3.34 fallan los dos casos: ningún «Reclamar» pulsado.
+//
+// Hasta el 2026-12-17 había dos casos más, los del botón de la baldosa del cofre en la
+// rejilla de Reclamados: reclamar a mano el suyo y no tomar otro diálogo de Kick por el
+// cofre. Kick retiró esa pestaña y el script su rejilla (nota 256), y con ella el camino a
+// mano; el automático se abstiene con cualquier diálogo abierto.
 const { run, readFixture } = require('./harness');
 const fs = require('fs');
 const path = require('path');
@@ -136,10 +138,10 @@ const deReclamar = pulsados => (pulsados || []).filter(b => /^Reclamar (evento|d
     // el que se ve —el del evento—, y el diario cuando Kick quita el pie cobrado y deja el
     // suyo delante, que es lo que simula el arnés. Una vez cada uno.
     //
-    // Y tras cobrar se RELEE el reto, que es lo que pasa las baldosas a «cobrado» sin
-    // recargar: el automático no lo hacía (pendiente desde el 2026-08-24, solo el botón de
-    // la baldosa releía), y en móvil, donde la puerta es el reto en memoria, eso volvía a
-    // abrir el menú y el drawer cada 3 minutos. La segunda petición sirve los dos cobrados.
+    // Y tras cobrar se RELEE el reto, que es lo que pasa el medidor y la banda del evento
+    // a «cobrado» sin recargar: el automático no lo hacía (pendiente desde el 2026-08-24),
+    // y en móvil, donde la puerta es el reto en memoria, eso volvía a abrir el menú y el
+    // drawer cada 3 minutos. La segunda petición sirve los dos cobrados.
     const cobrados = () => {
         const [d, e] = retos({ eventoListo: true, diarioListo: true });
         return [
@@ -152,54 +154,19 @@ const deReclamar = pulsados => (pulsados || []).filter(b => /^Reclamar (evento|d
         challengesRefetch: cobrados(),
         cofre: 'disponible', cofreModal: modal({ eventoListo: true, diarioListo: true })
     });
-    console.log(JSON.stringify({ caso: 'automático, los dos listos', botones: dos.botonesPulsados, abierto: dos.dialogoAbierto, diario: dos.cofre && dos.cofre.pie, evento: (dos.cofresEvento || []).map(c => c.pie) }));
+    console.log(JSON.stringify({ caso: 'automático, los dos listos', botones: dos.botonesPulsados, abierto: dos.dialogoAbierto }));
     if (JSON.stringify(deReclamar(dos.botonesPulsados)) !== '["Reclamar evento","Reclamar diario"]') {
         fallos.push(`automático, los dos listos: se pulsó ${JSON.stringify(deReclamar(dos.botonesPulsados))} y tenían que ser los dos, el evento y luego el diario`);
     }
     if (dos.dialogoAbierto) fallos.push('automático, los dos listos: el modal se quedó abierto');
-    // La relectura se mira por su HORA y no por las baldosas: el arnés sirve los retos
+    // La relectura se mira por su HORA y no por lo que se pinta: el arnés sirve los retos
     // cobrados a cualquier petición posterior a la primera, y el arranque ya hace una,
-    // así que las baldosas acaban en «cobrado» aunque el automático no relea nada (lo
-    // delató una copia sin la relectura, que pasaba).
+    // así que todo acaba en «cobrado» aunque el automático no relea nada (lo delató una
+    // copia sin la relectura, que pasaba).
     const ultimoCobro = Math.max(...(dos.botonesPulsadosEn || []).filter(b => /^Reclamar /.test(b.etiqueta)).map(b => b.ms));
     const releidos = (dos.retosPedidosEn || []).filter(ms => ms > ultimoCobro);
     console.log(JSON.stringify({ caso: 'relectura tras cobrar', ultimoCobro, retosPedidosEn: dos.retosPedidosEn }));
     if (!releidos.length) fallos.push(`automático, los dos listos: tras cobrar no se releyó el reto (último cobro a ${ultimoCobro} ms, retos pedidos a ${JSON.stringify(dos.retosPedidosEn)})`);
-    if (!dos.cofre || dos.cofre.pie !== 'check') fallos.push(`automático, los dos listos: tras cobrar la baldosa del diario no pasó a cobrada (pie ${dos.cofre && dos.cofre.pie})`);
-    if (JSON.stringify((dos.cofresEvento || []).map(c => c.pie)) !== '["check"]') fallos.push(`automático, los dos listos: tras cobrar la baldosa del evento no pasó a cobrada: ${JSON.stringify((dos.cofresEvento || []).map(c => c.pie))}`);
-
-    // --- A mano, desde la baldosa del diario, con los dos listos ---------------------
-    // Pulsa SU «Reclamar» —el oculto— y deja el modal abierto con el resultado.
-    const mano = await run({
-        ...base, challenges: retos({ eventoListo: true, diarioListo: true }),
-        cofre: 'cuenta', cofreModal: modal({ eventoListo: true, diarioListo: true }),
-        clickCofre: { at: 20000 }
-    });
-    console.log(JSON.stringify({ caso: 'a mano, los dos listos', botones: mano.botonesPulsados, abierto: mano.dialogoAbierto }));
-    if (JSON.stringify(deReclamar(mano.botonesPulsados)) !== '["Reclamar diario"]') {
-        fallos.push(`a mano: se pulsó ${JSON.stringify(deReclamar(mano.botonesPulsados))} y tenía que ser solo el diario`);
-    }
-    if (!mano.dialogoAbierto) fallos.push('a mano: cerró el modal, y tiene que dejar el resultado a la vista');
-
-    // --- Otro diálogo de Kick con un botón primario ---------------------------------
-    // Con la marca nueva, «tiene un botón primario» ya no es cosa del cofre. Si el cofre
-    // se reconociera así, el botón de la baldosa daría el diálogo ajeno por «el cofre ya
-    // está abierto» y pulsaría su primario. Va por el camino a mano porque el automático
-    // se abstiene con cualquier diálogo del cofre abierto y no llegaría a pulsar nada: ahí
-    // el reconocimiento equivocado no se ve. En el navegador Radix no deja pulsar fuera del
-    // modal, así que esto vigila la función, no un clic que se pueda dar hoy.
-    const ajeno = await run({
-        ...base, challenges: retos({ eventoListo: true, diarioListo: true }),
-        cofre: 'cuenta', cofreModal: modal({ eventoListo: true, diarioListo: true }),
-        dialogo: `<div role="dialog" data-state="open"><h2>Más detalles</h2>
-            <button data-scope="button" data-part="root" type="button" data-slot="button" data-variant="primary" data-size="md" aria-label="Primario ajeno"><span data-slot="button-label">Participar</span></button></div>`,
-        dialogoMs: 1000,
-        clickCofre: { at: 20000 }
-    });
-    console.log(JSON.stringify({ caso: 'diálogo ajeno abierto', botones: ajeno.botonesPulsados }));
-    if ((ajeno.botonesPulsados || []).includes('Primario ajeno')) {
-        fallos.push('con otro diálogo abierto, el botón de la baldosa pulsó su primario tomándolo por el cofre');
-    }
 
     if (fallos.length) { console.log('\nFALLOS:'); fallos.forEach(f => console.log(' - ' + f)); process.exit(1); }
     console.log('\nTODO OK');

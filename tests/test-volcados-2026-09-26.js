@@ -17,8 +17,10 @@
 //   · campañas y cerradas traen cada una UNA recompensa por reclamar, que es lo que deja
 //     probar la reclamacion automatica sobre el boton real y no uno de fixture.
 //
-// Sin API a proposito, salvo en reclamados: la rejilla propia solo se pinta con datos de
-// progreso (ver test-claimed.js), y sin ellos no habria nada que mirar.
+// Sin API a proposito, salvo en reclamados, que lleva datos de progreso: hasta el
+// 2026-12-17 con ellos se pintaba la rejilla propia del script encima de la de Kick. Kick
+// retiro esa pestaña y el script su rejilla (nota 256), asi que lo que se fija ahora es
+// lo contrario: con datos y con la casilla puesta, la pagina se queda como la sirve Kick.
 const { run, panelesDeVolcado } = require('./harness');
 
 const VERDE = '#3ad900', AZUL = '#2d7fff', ROJO = '#971311';
@@ -107,11 +109,11 @@ const progress = [{
         'con la casilla puesta se cobra desde cerradas lo ya desbloqueado, y solo eso');
 
     console.log('\n=== reclamados (con datos de progreso) ===');
-    comprobar(claimed.claimedGrid && claimed.gridTitle === 'Reclamados' && claimed.claimedGridCards === 2,
-        'la rejilla propia se pinta, con título y las dos recompensas de los datos');
-    comprobar(claimed.hiddenGroups.length > 0 && claimed.hiddenGroups.every(g => g.display === 'none'),
-        'los ' + claimed.hiddenGroups.length + ' bloques de Kick quedan escondidos detrás');
-    comprobar(claimed.filtrosKickVisibles === 0, 'y sus filtros por juego también');
+    comprobar(!claimed.claimedGrid, 'no se pinta ninguna rejilla propia');
+    comprobar(claimed.hiddenGroups.length > 0 && claimed.hiddenGroups.every(g => g.display !== 'none'),
+        'los ' + claimed.hiddenGroups.length + ' bloques de Kick se quedan a la vista');
+    comprobar(claimed.filtrosKickVisibles > 0, 'y sus filtros por juego también (' + claimed.filtrosKickVisibles + ')');
+    comprobar(marcadas(claimed).length === 0, 'y no se marca nada');
 
     console.log('\n=== rewards ===');
     comprobar(marcadas(rewards).length === 0 && !rewards.claimedGrid, 'no se marca nada ni se pinta rejilla');

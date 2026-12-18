@@ -1,0 +1,140 @@
+{
+ "_nota": "Las tres campañas de tests/fixture-hub-drops-2026-12-17.html tal como las daba web.kick.com/api/v1/drops/campaigns el 2026-12-17, recortadas a los campos que lee el script. Los id de recompensa son el prefijo de su imagen en mayusculas (Kick usa el mismo ULID); el de CS2 se leyo entero y los de las otras dos campañas son SUSTITUTOS, porque el lector de la pagina los tapaba. Los canales van vacios.",
+ "data": [
+  {
+   "id": "01M8DQ2V1VDCGP0TQ7HFG6STC6",
+   "name": "CS2 MAJOR 2026",
+   "status": "expired",
+   "starts_at": "2026-11-27T05:45:00Z",
+   "ends_at": "2026-12-13T17:30:00Z",
+   "connect_url": null,
+   "category": {
+    "id": 1552,
+    "name": "Counter-Strike 2",
+    "slug": "counter-strike-2",
+    "image_url": "https://files.kick.com/images/subcategories/1552/banner/coaczd.jpg"
+   },
+   "organization": {
+    "name": "KICK",
+    "logo_url": "https://ext.kick.com/drops/organization/kickdrops1.png"
+   },
+   "rewards": [
+    {
+     "id": "01M8D13SBKC6ERTX37FWNWVDJC",
+     "name": "FLASHED Emote",
+     "required_units": 60,
+     "image_url": "drops/reward-image/01m8d13sbkc6ertx37fwnwvdjc-01m8d13sc3kwnpp9952z0k800a.png"
+    },
+    {
+     "id": "01M8DPKGVJH7ESRB16FYGWJAJW",
+     "name": "BIGT",
+     "required_units": 240,
+     "image_url": "drops/reward-image/01m8dpkgvjh7esrb16fygwjajw-01m8dpkgvxwatgvrh905hv443s.png"
+    },
+    {
+     "id": "01M8DPTMR5NJE1VCM0DF0ZQHFG",
+     "name": "No Kit No Clue",
+     "required_units": 120,
+     "image_url": "drops/reward-image/01m8dptmr5nje1vcm0df0zqhfg-01m8dptmrjegkn516mzpn0pc6c.png"
+    }
+   ],
+   "channels": []
+  },
+  {
+   "id": "SUSTITUTO-ROTK-DECEMBER",
+   "name": "ROTK X KICK December",
+   "status": "active",
+   "starts_at": "2026-12-05T00:00:00Z",
+   "ends_at": "2026-12-31T00:00:00Z",
+   "connect_url": "https://rotk.app/connections/kick",
+   "category": {
+    "id": 14321,
+    "name": "Return Of The King",
+    "slug": "return-of-the-king",
+    "image_url": "https://files.kick.com/images/subcategories/14321/banner/628d7b73-274d-4e49-bf17-d2990a67b169"
+   },
+   "organization": {
+    "name": "Return Of The King",
+    "logo_url": "https://rotk.app/branding/rotk-logo.png"
+   },
+   "rewards": [
+    {
+     "id": "01M8S6RXQWNX4T4CQ2JTQGZ6BD",
+     "name": "Kick Tactical Helmet",
+     "required_units": 720,
+     "image_url": "drops/reward-image/01m8s6rxqwnx4t4cq2jtqgz6bd-01m8s6rxqwnx4t4cq2jxy2dwgc.png"
+    },
+    {
+     "id": "01M8S6SJWN1E0FZWDMAH9ZR7SK",
+     "name": "Kick AR-15",
+     "required_units": 2100,
+     "image_url": "drops/reward-image/01m8s6sjwn1e0fzwdmah9zr7sk-01m8s6sjwn1e0fzwdmajdpsefd.png"
+    },
+    {
+     "id": "01M8S6TB0SPAZPXV878V68K9S2",
+     "name": "Kick Parachute",
+     "required_units": 60,
+     "image_url": "drops/reward-image/01m8s6tb0spazpxv878v68k9s2-01m8s6tb0spazpxv878vwhrjws.png"
+    }
+   ],
+   "channels": []
+  },
+  {
+   "id": "SUSTITUTO-RUSTMAS-2026",
+   "name": "Rustmas 2026",
+   "status": "active",
+   "starts_at": "2026-12-17T19:00:00Z",
+   "ends_at": "2027-01-07T19:00:00Z",
+   "connect_url": "https://kick.facepunch.com",
+   "category": {
+    "id": 13,
+    "name": "Rust",
+    "slug": "rust",
+    "image_url": "https://files.kick.com/images/subcategories/13/banner/coajjj.jpg"
+   },
+   "organization": {
+    "name": "Facepunch Studios",
+    "logo_url": "https://ext.cdn.kick.com/drops/organization/facepunchdrops.png"
+   },
+   "rewards": [
+    {
+     "id": "01M9XNA4RA0JM1TVHEYSNJB298",
+     "name": "Christmas Sleigh Box",
+     "required_units": 60,
+     "image_url": "drops/reward-image/01m9xna4ra0jm1tvheysnjb298-01m9xna4ra0jm1tvheyvaz9dq3.png"
+    },
+    {
+     "id": "01M9XNAYFVEAHXXAD2QSH40RSD",
+     "name": "Christmas Cookie Knife",
+     "required_units": 120,
+     "image_url": "drops/reward-image/01m9xnayfveahxxad2qsh40rsd-01m9xnayfveahxxad2qtm5r4hq.png"
+    },
+    {
+     "id": "01M9XNBQB02ZQQ8GQJSRMZSB28",
+     "name": "Gingerbread Furnace",
+     "required_units": 180,
+     "image_url": "drops/reward-image/01m9xnbqb02zqq8gqjsrmzsb28-01m9xnbqb02zqq8gqjssmb80y4.png"
+    },
+    {
+     "id": "01M9XNCMPJY186WQJF9GJSFWC8",
+     "name": "Gift Bed",
+     "required_units": 240,
+     "image_url": "drops/reward-image/01m9xncmpjy186wqjf9gjsfwc8-01m9xncmpjy186wqjf9jye7mkd.png"
+    },
+    {
+     "id": "01M9XNEJZ9Z2Q4NHRD73K04QE9",
+     "name": "Frosty Gingerbread Door",
+     "required_units": 300,
+     "image_url": "drops/reward-image/01m9xnejz9z2q4nhrd73k04qe9-01m9xnejz9z2q4nhrd75fnhr8e.png"
+    },
+    {
+     "id": "01M9XNFBWNH6MGKKNA5KBCCW73",
+     "name": "Gingerbread HMLMG",
+     "required_units": 360,
+     "image_url": "drops/reward-image/01m9xnfbwnh6mgkkna5kbccw73-01m9xnfbwnh6mgkkna5ngvm051.png"
+    }
+   ],
+   "channels": []
+  }
+ ]
+}

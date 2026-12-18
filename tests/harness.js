@@ -32,7 +32,60 @@ function panelesDeVolcado(nombre) {
     });
 }
 
-function page({ url, panels, cofre }) {
+// LOS GRUPOS DE UN FIXTURE DEL CENTRO DE RECOMPENSAS (2026-12-17), en el orden de la
+// pagina: [{ titulo, html }]. El fixture es el outerHTML de cada grupo tal cual.
+function gruposDeFixture(nombre) {
+    const d = new JSDOM(readFixture(nombre)).window.document;
+    return Array.from(d.querySelectorAll('.rounded-2xl.bg-surface-bg-default')).map(g => ({
+        titulo: (g.querySelector('h2') || {}).textContent, html: g.outerHTML }));
+}
+
+// EL CENTRO DE RECOMPENSAS (kick.com/rewards-hub, 2026-12-17). El armazon es el que se leyo
+// ese dia en la pagina: titulo, barra de pestañas de Ark UI (la activa con aria-current),
+// la fila de busqueda, orden y filtro, y la lista de grupos. `hub.grupos` lleva el estado
+// de cada grupo ('active' | 'upcoming' | 'expired') y `hub.filtro` las casillas marcadas
+// al arrancar: la lista solo trae los grupos de esos estados, como Kick.
+const ESTADOS_HUB = ['active', 'upcoming', 'expired'];
+// El avatar de la barra con su data-testid, el de `fixture-navbar-account` (ver el cofre,
+// mas abajo). En el Centro solo lo monta 'movil-cerrado': en escritorio el avatar ya no
+// lleva ese data-testid (visto el 2026-12-17) y el de movil no se ha visto, asi que es la
+// hipotesis desfavorable —que el menu de movil siga ahi— y la que prueba que el script
+// no lo abre (nota 258).
+const avatarDeCuenta = () => `<div class="fixed top-0 flex w-full" id="kick-barra-falsa">${readFixture('fixture-navbar-account.html')}</div>`;
+function listaHub(hub, marcadas) {
+    return hub.grupos.filter(g => marcadas.includes(g.estado)).map(g => g.html).join('\n');
+}
+function paginaHub({ url, hub, cofre }) {
+    const ruta = new URL(url).pathname.replace(/\/$/, '');
+    const pestana = (href, texto) => `<a data-scope="tabs" data-part="nav-link" data-slot="tabs-nav-link" href="${href}"${ruta === href ? ' aria-current="page"' : ''}>${texto}<span hidden=""></span></a>`;
+    const marcadas = hub.filtro || ['active'];
+    const enDrops = ruta === '/rewards-hub/drops' || /^\/drops\//.test(ruta);
+    return `<!doctype html><html lang="es"><head><title>Drops</title></head><body>
+    ${cofre === 'movil-cerrado' ? avatarDeCuenta() : ''}
+    <a href="/drops" class="font-semibold" id="kick-sidebar-falsa">Drops</a>
+    <a href="/rewards-hub" aria-label="Centro de recompensas" id="kick-cabecera-falsa"></a>
+    <main>
+      <div class="mx-auto flex w-full max-w-[2024px] flex-col px-4 lg:px-6">
+        <h1 class="text-2xl leading-9 font-bold text-surface-fg-default max-lg:sr-only lg:mb-2">Centro de recompensas</h1>
+        <div class="group/tab-area flex flex-col lg:gap-y-6 gap-y-6">
+          <div>
+            <div><div><nav data-scope="tabs" data-part="nav" aria-label="Centro de recompensas" data-variant="line">
+              ${pestana('/rewards-hub', 'Resumen')}${pestana('/rewards-hub/inventory', 'Inventario')}${pestana('/rewards-hub/drops', 'Drops')}<span data-tabs-line="true"></span>
+            </nav></div></div>
+            ${enDrops ? `<div><div><div data-scope="input-group" data-part="root"><input aria-label="Buscar Drops" type="search"></div></div>
+              <div>
+                <button data-scope="button" data-part="root" aria-label="Ordenar por Tu progreso" aria-haspopup="menu" aria-expanded="false" data-state="closed" type="button"><span data-part="adornment" aria-hidden="true"><svg data-ds-icon="SortDescending"></svg></span><span data-part="label"><span>Tu progreso</span></span></button>
+                <button data-scope="button" data-part="root" aria-label="Filtrar, ${marcadas.length} activo" aria-haspopup="dialog" aria-expanded="false" aria-controls="radix-filtro-hub" data-state="closed" type="button"><span data-part="adornment" aria-hidden="true"><svg data-ds-icon="Filter"></svg></span><span data-part="label"><span>Filtrar</span></span></button>
+              </div></div>` : ''}
+          </div>
+          <section class="w-full"><div class="empty:hidden"><div class="flex flex-1 flex-col gap-y-[inherit]"><div class="flex flex-col gap-3">${enDrops ? listaHub(hub, marcadas) : ''}</div></div></div></section>
+        </div>
+      </div>
+    </main></body></html>`;
+}
+
+function page({ url, panels, cofre, hub }) {
+    if (hub) return paginaHub({ url, hub, cofre });
     // `panels`: [{ hidden: bool, html }] en orden. Kick deja montadas las
     // pestañas inactivas con display:none !important.
     const body = panels.map(p =>
@@ -92,7 +145,7 @@ function page({ url, panels, cofre }) {
     // sesion— y la fila del cofre no es la primera: si el buscador se agarrara a la
     // posicion, con un menu inventado de dos filas no se notaria.
     const menuMovil = () => readFixture('fixture-menu-movil.html');
-    const avatar = () => `<div class="fixed top-0 flex w-full" id="kick-barra-falsa">${readFixture('fixture-navbar-account.html')}</div>`;
+    const avatar = avatarDeCuenta;
     //   'movil-real'    lo que hay de verdad en un movil (2026-10-15, Galaxy A55 simulado):
     //                   el avatar Y el boton del cofre de escritorio, montado pero oculto.
     //                   Pulsar el oculto abre el dialogo de ESCRITORIO; el bueno es el menu.
@@ -135,7 +188,7 @@ function page({ url, panels, cofre }) {
 // que se ve al volver a reclamados: el script ya corrio y el panel todavia no estaba, asi
 // que la rejilla no tenia de donde colgarse. Sin esto no hay forma de distinguir "no se
 // pinta nunca" de "se pinta cuando puede".
-async function run({ url, panels, waitMs = 6000, apiCampaigns = null, progress = null, progressMs = 0, challenges = null, challengesRefetch = null, seed = {}, lateHtml = null, lateMs = 4000, snapAt = {}, clickPaneCard = null, clickPaneCards = null, navigateTo = null, addKeyword = null, hover = null, clickDrop = null, casilla = null, cofre = null, clickCofre = null, clickTarjetaCofre = null, clickMedidor = null, dejarAbierta = false, dialogo = null, dialogoMs = 3000, dialogoFueraMs = null, dialogoRadix = false, dialogoEn = null, quitar = null, canalesApi = null, canalesApiCompleto = null, listados = null, intervaloManual = null, cofreModal = null, clickBanda = null, racha = null, cajas = null, alScroll = null, apiFallos = 0, dispararIntervalos = null, quitarKeyword = null, arrastrar = null }) {
+async function run({ url, panels, waitMs = 6000, apiCampaigns = null, progress = null, progressMs = 0, challenges = null, challengesRefetch = null, seed = {}, lateHtml = null, lateMs = 4000, snapAt = {}, clickPaneCard = null, clickPaneCards = null, navigateTo = null, addKeyword = null, hover = null, clickDrop = null, casilla = null, cofre = null, clickMedidor = null, dejarAbierta = false, dialogo = null, dialogoMs = 3000, dialogoFueraMs = null, dialogoRadix = false, dialogoEn = null, quitar = null, canalesApi = null, canalesApiCompleto = null, listados = null, intervaloManual = null, cofreModal = null, clickBanda = null, racha = null, cajas = null, alScroll = null, apiFallos = 0, dispararIntervalos = null, quitarKeyword = null, arrastrar = null, hub = null, progresoGM = null }) {
     // El reloj de `botonesPulsadosEn` y `retosPedidosEn`.
     const t0 = Date.now();
     const vc = new VirtualConsole();
@@ -150,7 +203,7 @@ async function run({ url, panels, waitMs = 6000, apiCampaigns = null, progress =
     // repintado entraba en bucle.
     vc.on('log', (...a) => logs.push('log: ' + a.join(' ')));
 
-    const dom = new JSDOM(page({ url, panels, cofre }), {
+    const dom = new JSDOM(page({ url, panels, cofre, hub }), {
         url, runScripts: 'outside-only', pretendToBeVisual: true, virtualConsole: vc
     });
     const w = dom.window;
@@ -160,7 +213,8 @@ async function run({ url, panels, waitMs = 6000, apiCampaigns = null, progress =
     w.GM_setValue = (k, v) => store.set(k, v);
     w.GM_deleteValue = k => store.delete(k);
     w.GM_notification = () => { };
-    // GM_xmlhttpRequest responde SOLO al endpoint de retos, y es a proposito: es el unico
+    // GM_xmlhttpRequest responde al endpoint de retos (y a /drops/progress solo con
+    // `progresoGM`, mas abajo), y es a proposito: es el unico
     // que el script pide por esta via cuando necesita refrescarlo —el relevo de ventana de
     // las 18:00—. Implementarlo tambien para /drops/progress cambiaria el camino de los
     // tests de reclamados, que hoy entran por el interceptor de fetch.
@@ -169,6 +223,11 @@ async function run({ url, panels, waitMs = 6000, apiCampaigns = null, progress =
     // guardado ya no vale, asi que servir el mismo de antes no probaria nada.
     // Cuando se pide, en ms desde el arranque (ver `botonesPulsadosEn`).
     const retosPedidosEn = [];
+    // `progresoGM`: el inventario servido por la peticion PROPIA del script, que es como
+    // llega en el Centro de recompensas (2026-12-17): alli la pagina ya no pide
+    // /drops/progress, asi que `progress` —que reproduce la peticion de la pagina— no
+    // sirve para probarlo. Cuando se pide, en ms desde el arranque, va a `progresoPedidoEn`.
+    const progresoPedidoEn = [];
     // `cajas` contesta a las dos rutas de las recompensas «en caja» (2026-11-26): lo que
     // suelta un cofre queda en `/v1/rewards/boxed` hasta que alguien lo da por visto con
     // `POST /v1/rewards/mark-unboxed`, que es lo que hace /drops/rewards al desembalarlo.
@@ -192,6 +251,11 @@ async function run({ url, panels, waitMs = 6000, apiCampaigns = null, progress =
             desembalados.push({ metodo: opts.method, cuerpo, tipo: (opts.headers || {})['Content-Type'] || '' });
             const status = cajas.marcar || 200;
             setTimeout(() => { if (opts.onload) opts.onload({ status, responseText: '{"message":"success"}' }); }, 10);
+            return;
+        }
+        if (progresoGM && u.includes('/api/v1/drops/progress')) {
+            progresoPedidoEn.push(Date.now() - t0);
+            setTimeout(() => { if (opts.onload) opts.onload({ status: 200, responseText: JSON.stringify({ data: progresoGM }) }); }, 10);
             return;
         }
         if (!u.includes('/api/v1/gamification/challenges')) return;
@@ -325,6 +389,8 @@ async function run({ url, panels, waitMs = 6000, apiCampaigns = null, progress =
     // Con su hora, en ms desde el arranque: hace falta para afirmar un ORDEN entre un
     // clic y otra cosa —que los retos se relean DESPUES de cobrar, 2026-11-17—.
     const botonesPulsadosEn = [];
+    // Las veces que se pulsa el avatar de la cuenta, que no tiene etiqueta que anotar.
+    let cuentaPulsada = 0;
     w.document.addEventListener('click', e => {
         const a = e.target && e.target.closest && e.target.closest('a[href]');
         if (a) tabClicks.push(a.getAttribute('href'));
@@ -333,6 +399,7 @@ async function run({ url, panels, waitMs = 6000, apiCampaigns = null, progress =
             const etiqueta = b.getAttribute('aria-label') || (b.textContent || '').trim();
             botonesPulsados.push(etiqueta);
             botonesPulsadosEn.push({ etiqueta, ms: Date.now() - t0 });
+            if (b.getAttribute('data-testid') === 'navbar-account') cuentaPulsada++;
         }
     }, true);
 
@@ -418,6 +485,91 @@ async function run({ url, panels, waitMs = 6000, apiCampaigns = null, progress =
     // El unico `load` que ve el script (ver el comentario largo de arriba): el de jsdom
     // ya paso mientras nadie escuchaba.
     w.dispatchEvent(new w.Event('load'));
+
+    // EL FILTRO DE KICK EN DROPS DEL CENTRO DE RECOMPENSAS (2026-12-17). El boton abre un
+    // popover de Radix colgado de <body> con el id de su aria-controls, y dentro dos grupos
+    // de casillas de Ark UI: el de estado (activas, proximas, caducadas, en ese orden) y el
+    // de categorias. Pulsar una casilla cambia su data-state y rehace la lista en el cliente,
+    // sin tocar la URL. La lista conserva los nodos de los grupos que siguen y solo añade o
+    // quita los que cambian, como React con claves: borrarlo todo haria por el script el
+    // trabajo de volver a marcar. `filtroLog` apunta lo que se pulso.
+    const filtroLog = [];
+    const marcadasHub = hub ? (hub.filtro || ['active']).slice() : [];
+    if (hub) {
+        const TEXTOS = ['Campañas activas', 'Muy pronto', 'Caducado'];
+        const casilla = (texto, marcada) => `<label data-scope="checkbox" data-part="root" data-state="${marcada ? 'checked' : 'unchecked'}" dir="ltr"><div data-scope="checkbox" data-part="control" aria-hidden="true"></div><span data-scope="checkbox" data-part="label"><span><span>${texto}</span></span></span><input type="checkbox" value="on"${marcada ? ' checked' : ''}></label>`;
+        const lista = () => w.document.querySelector('main section .flex.flex-col.gap-3');
+        // Los nodos de cada grupo, por su indice en hub.grupos, para reutilizarlos.
+        const nodos = new Map();
+        const l0 = lista();
+        if (l0) {
+            const vivos = hub.grupos.map((g, i) => i).filter(i => marcadasHub.includes(hub.grupos[i].estado));
+            Array.from(l0.children).forEach((n, k) => nodos.set(vivos[k], n));
+        }
+        const rehacer = () => {
+            const l = lista();
+            if (!l) return;
+            let ancla = null;
+            hub.grupos.forEach((g, i) => {
+                const quiere = marcadasHub.includes(g.estado);
+                let n = nodos.get(i);
+                if (!quiere) { if (n && n.parentElement) n.remove(); return; }
+                if (!n) {
+                    const t = w.document.createElement('template');
+                    t.innerHTML = g.html;
+                    n = t.content.firstElementChild;
+                    nodos.set(i, n);
+                }
+                if (n.parentElement !== l || n.previousElementSibling !== ancla) {
+                    if (ancla) ancla.after(n); else l.prepend(n);
+                }
+                ancla = n;
+            });
+        };
+        w.document.addEventListener('click', (e) => {
+            const t = e.target;
+            if (!t || !t.closest) return;
+            const boton = t.closest('button[aria-controls="radix-filtro-hub"]');
+            if (boton) {
+                const abierto = w.document.getElementById('radix-filtro-hub');
+                if (abierto || boton.getAttribute('aria-expanded') === 'true') {
+                    if (abierto) abierto.remove();
+                    boton.setAttribute('aria-expanded', 'false'); boton.setAttribute('data-state', 'closed');
+                    filtroLog.push('cerrar');
+                    return;
+                }
+                boton.setAttribute('aria-expanded', 'true'); boton.setAttribute('data-state', 'open');
+                filtroLog.push('abrir');
+                // El portal llega un fotograma despues, como el de Radix.
+                setTimeout(() => {
+                    if (boton.getAttribute('aria-expanded') !== 'true') return;
+                    const pop = w.document.createElement('div');
+                    pop.id = 'radix-filtro-hub';
+                    pop.setAttribute('role', 'dialog'); pop.setAttribute('data-state', 'open');
+                    pop.innerHTML = '<div role="region" data-orientation="vertical"><fieldset>' +
+                        ESTADOS_HUB.map((st, i) => casilla(TEXTOS[i], marcadasHub.includes(st))).join('') +
+                        '</fieldset></div><div role="region" data-orientation="vertical"><fieldset>' +
+                        casilla('Rust', false) + casilla('Counter-Strike 2', false) + '</fieldset></div>';
+                    w.document.body.appendChild(pop);
+                }, 16);
+                return;
+            }
+            // La activacion de la etiqueta manda otro clic al <input>: ese no cuenta.
+            if (t.tagName === 'INPUT') return;
+            const label = t.closest('#radix-filtro-hub label[data-scope="checkbox"]');
+            if (!label) return;
+            const fs = label.closest('fieldset');
+            const i = Array.from(fs.querySelectorAll('label')).indexOf(label);
+            if (fs !== w.document.querySelector('#radix-filtro-hub fieldset')) { filtroLog.push('categoria:' + i); return; }
+            const st = ESTADOS_HUB[i];
+            const marcar = label.getAttribute('data-state') !== 'checked';
+            label.setAttribute('data-state', marcar ? 'checked' : 'unchecked');
+            if (marcar) marcadasHub.push(st); else marcadasHub.splice(marcadasHub.indexOf(st), 1);
+            filtroLog.push((marcar ? 'marcar:' : 'desmarcar:') + st);
+            // Kick rehace la lista un instante despues.
+            setTimeout(rehacer, 30);
+        }, true);
+    }
 
     // `dialogo` cuelga del <body> el HTML de un dialogo de Kick a los `dialogoMs`, como
     // lo monta Radix (portal fuera del <main>). Es el de «Más detalles» con su pestaña de
@@ -508,6 +660,12 @@ async function run({ url, panels, waitMs = 6000, apiCampaigns = null, progress =
             const p = w.document.getElementById('kick-drops-panel');
             return p ? p.style.display !== 'none' : null;
         })(),
+        // El aviso de «sin inventario»: encendido es que /drops/progress no llego. Sirve de
+        // control en los casos que dependen de lo cobrado (test-centro-de-recompensas, G).
+        avisoInventario: (() => {
+            const a = w.document.getElementById('kick-drops-inventory-warning');
+            return a ? a.style.display !== 'none' : null;
+        })(),
         avisoApi: (() => {
             const a = w.document.getElementById('kick-drops-api-warning');
             return a ? (a.style.display !== 'none' ? a.textContent : '') : null;
@@ -541,7 +699,9 @@ async function run({ url, panels, waitMs = 6000, apiCampaigns = null, progress =
         pasos.forEach((paso, i) => {
             setTimeout(() => {
                 const host = w.document.querySelector('.flex.flex-col.gap-5');
-                if (host) {
+                // Sin `html` no se toca el contenido: es el salto del Centro de recompensas,
+                // donde la redireccion de /drops/* solo cambia la URL (ver `replace`).
+                if (host && paso.html !== undefined) {
                     if (paso.reactSwap) {
                         // El modelo: React REUTILIZA los nodos que coinciden en tipo y
                         // posicion, asi que los envoltorios de Kick sobreviven al cambio
@@ -573,6 +733,11 @@ async function run({ url, panels, waitMs = 6000, apiCampaigns = null, progress =
                 // movia siempre juntas, o sea que nunca ejercitaba el desacuerdo: un test
                 // sobre esto habria salido verde con el fallo dentro.
                 const moverBarra = () => {
+                    const destino = paso.url.replace(/^https?:\/\/[^/]+/, '');
+                    for (const a of w.document.querySelectorAll('main a[data-part="nav-link"]')) {
+                        if (a.getAttribute('href') === destino) a.setAttribute('aria-current', 'page');
+                        else a.removeAttribute('aria-current');
+                    }
                     for (const a of w.document.querySelectorAll('main a[href^="/drops/"]')) {
                         if (a.getAttribute('href') === paso.url.replace(/^https?:\/\/[^/]+/, '')) {
                             a.setAttribute('data-state', 'active');
@@ -581,12 +746,15 @@ async function run({ url, panels, waitMs = 6000, apiCampaigns = null, progress =
                         }
                     }
                 };
+                // `replace` es el NEXT_REDIRECT de Kick (2026-12-17): /drops/* llega a la
+                // pagina y el cliente la cambia por /rewards-hub/drops con replaceState.
+                const cambiar = () => paso.replace ? w.history.replaceState({}, '', paso.url) : w.history.pushState({}, '', paso.url);
                 if (paso.barraTarda) {
-                    w.history.pushState({}, '', paso.url);
+                    cambiar();
                     setTimeout(moverBarra, paso.barraTarda);
                 } else {
                     moverBarra();
-                    w.history.pushState({}, '', paso.url);
+                    cambiar();
                 }
             }, paso.at || (6000 + i * 6000));
         });
@@ -872,24 +1040,6 @@ async function run({ url, panels, waitMs = 6000, apiCampaigns = null, progress =
         }, clickBanda.at || 10000);
     }
 
-    // Pulsa el boton «Reclamar» de la tarjeta del cofre, como haria el usuario.
-    if (clickCofre) {
-        setTimeout(() => {
-            const b = w.document.querySelector('#kick-daily-chest-card button');
-            if (b) b.dispatchEvent(new w.MouseEvent('click', { bubbles: true }));
-        }, clickCofre.at || 10000);
-    }
-
-    // Pulsa la BALDOSA del cofre —no su boton— como haria el usuario al hacer clic en
-    // ella mientras todavia se acumula. Es otro gesto que el de arriba: aquel cobra y
-    // este solo abre el modal.
-    if (clickTarjetaCofre) {
-        setTimeout(() => {
-            const c = w.document.getElementById('kick-daily-chest-card');
-            if (c) c.dispatchEvent(new w.MouseEvent('click', { bubbles: true }));
-        }, clickTarjetaCofre.at || 10000);
-    }
-
     // Pulsa el MEDIDOR DE RACHA de la pestaña 🔔 —la fila entera, no su 👁️—. Con el
     // numero de dias ya sabido tiene que abrir el modal del cofre igual que la baldosa;
     // sin el, lo abre para leer la racha y lo cierra (ver `_pedirRacha`).
@@ -1070,6 +1220,8 @@ async function run({ url, panels, waitMs = 6000, apiCampaigns = null, progress =
                     existe: true,
                     visible: !!callar,
                     enAlertas: true,
+                    // Si la fila es el boton ↻ que pide la racha (sin numero todavia).
+                    pide: el.hasAttribute('data-streak-ask'),
                     texto: (el.textContent || '').trim(),
                     // Pulsa el 👁️ y devuelve como quedo todo. Lo que tiene que cambiar es
                     // el RUIDO —titulo y solapa— y lo que NO tiene que cambiar es el
@@ -1173,7 +1325,9 @@ async function run({ url, panels, waitMs = 6000, apiCampaigns = null, progress =
                 tabClicks,
                 botonesPulsados,
                 botonesPulsadosEn,
+                cuentaPulsada,
                 retosPedidosEn,
+                progresoPedidoEn,
                 cajasPedidas,
                 desembalados,
                 paneles: d.querySelectorAll("#kick-drops-panel").length,
@@ -1210,6 +1364,16 @@ async function run({ url, panels, waitMs = 6000, apiCampaigns = null, progress =
                 },
                 matches,
                 copied,
+                // El filtro del Centro de recompensas: lo pulsado, lo marcado al acabar, si
+                // el popover se quedo abierto, y los grupos de la lista (h2 + estado del fixture).
+                filtro: hub ? {
+                    log: filtroLog.slice(), marcadas: marcadasHub.slice(),
+                    abierto: !!d.getElementById('radix-filtro-hub'),
+                    grupos: (() => {
+                        const lista = d.querySelector('main section .flex.flex-col.gap-3');
+                        return lista ? Array.from(lista.children).map(g => (g.querySelector('h2') || {}).textContent) : [];
+                    })()
+                } : null,
                 tabLabels: {
                     active: tabLabel('active'),
                     upcoming: tabLabel('upcoming'),
@@ -1259,76 +1423,6 @@ async function run({ url, panels, waitMs = 6000, apiCampaigns = null, progress =
                 }),
                 hideButtons: d.querySelectorAll('button[data-kick-injected], button[data-kickinjected]').length,
                 xButtons: Array.from(d.querySelectorAll('button')).filter(b => b.textContent === '❌').length,
-                // La tarjeta del cofre diario. Se leen sus cuatro huecos por posicion y no
-                // por clase, que las clases son de Tailwind y se repiten: hijos de la
-                // tarjeta = [imagen, info, separador, pie], e info = [fila de arriba,
-                // nombre]. `pie` dice CUAL de los tres estados se pinto, que es lo unico
-                // que distingue «falta un rato» de «ya se puede» de «ya esta».
-                cofre: (() => {
-                    const card = d.getElementById('kick-daily-chest-card');
-                    if (!card) return null;
-                    const info = card.children[1];
-                    const fila = info.children[0];
-                    const pie = card.children[3];
-                    const img = card.querySelector('img');
-                    const video = card.querySelector('video');
-                    return {
-                        izquierda: (fila.children[0].textContent || '').trim(),
-                        contador: (fila.children[1].textContent || '').trim(),
-                        nombre: (info.children[1].textContent || '').trim(),
-                        pie: pie.querySelector('button') ? 'boton'
-                            : (pie.querySelector('svg') ? 'check' : 'nota'),
-                        pieTexto: (pie.textContent || '').replace(/\s+/g, ' ').trim(),
-                        // El cofre se distingue de la carta que toco: el primero es el
-                        // video del modal de Kick (desde el 2026-10-23; antes, un data:
-                        // URI) y la segunda una <img> del CDN.
-                        imagen: video ? 'cofre' : (img ? (img.getAttribute('src') || '') : ''),
-                        video: video ? Array.from(video.querySelectorAll('source')).map(s => s.getAttribute('src')) : null,
-                        // La barra de progreso. null cuando la baldosa no la lleva, que
-                        // es lo que tiene que pasar en cuanto se puede cobrar.
-                        barra: (() => {
-                            const b = card.querySelector('[role="progressbar"]');
-                            if (!b) return null;
-                            const fill = b.firstElementChild;
-                            return {
-                                valor: b.getAttribute('data-value'),
-                                texto: b.getAttribute('aria-valuetext'),
-                                // Tiene que colgar del recuadro de la imagen, que es de
-                                // donde cuelga en las baldosas de Kick.
-                                enLaImagen: b.parentElement === card.children[0],
-                                relleno: fill ? fill.style.transform : null
-                            };
-                        })(),
-                        // El aviso vive en `title`, salvo mientras la caja esta arriba:
-                        // entonces el motor lo guarda en `data-kick-tip`.
-                        aviso: card.getAttribute('title') || card.getAttribute('data-kick-tip') || null,
-                        clicable: card.style.cursor === 'pointer'
-                    };
-                })(),
-                // Las baldosas de los cofres de EVENTO, en el orden de la rejilla, y la
-                // posicion de cada una contra la del diario.
-                cofresEvento: Array.from(d.querySelectorAll('[id^="kick-event-chest-"]')).map(card => {
-                    const info = card.children[1];
-                    const fila = info.children[0];
-                    const pie = card.children[3];
-                    const v = card.querySelector('video');
-                    const img = card.querySelector('img');
-                    return {
-                        id: card.id,
-                        nombre: (info.children[1].textContent || '').trim(),
-                        contador: (fila.children[1].textContent || '').trim(),
-                        izquierda: (fila.children[0].textContent || '').trim(),
-                        pie: pie.querySelector('button') ? 'boton'
-                            : (pie.querySelector('svg') ? 'check' : 'nota'),
-                        video: v ? Array.from(v.querySelectorAll('source')).map(s => s.getAttribute('src')) : null,
-                        videoMudo: v ? (v.muted && v.loop && v.autoplay) : null,
-                        imagen: img ? img.getAttribute('src') : null,
-                        detrasDelDiario: (() => {
-                            const dia = d.getElementById('kick-daily-chest-card');
-                            return !!dia && !!(dia.compareDocumentPosition(card) & 4);
-                        })()
-                    };
-                }),
                 diapositivasTraidas,
                 // Si queda un dialogo de Kick abierto. Es lo que separa el reclamo a mano
                 // del automatico: el automatico cierra el modal y el de la tarjeta lo deja,
@@ -1349,9 +1443,9 @@ async function run({ url, panels, waitMs = 6000, apiCampaigns = null, progress =
                     }
                     return true;
                 })(),
+                // La rejilla propia de Reclamados, retirada el 2026-12-17 (nota 256): queda
+                // para comprobar que NO se pinta.
                 claimedGrid: !!d.getElementById('kick-claimed-inventory'),
-                // Una por imagen, y el cofre en curso lleva <video> desde el 2026-10-23.
-                claimedGridCards: d.querySelectorAll('#kick-claimed-inventory img, #kick-claimed-inventory video').length,
                 // LAS DOS GENERACIONES DE CLASES. Miraba solo `bg-surface-base`, que es la
                 // vieja, asi que desde el renombre de septiembre de 2026 no veia ni un grupo
                 // del DOM nuevo: un test que contara grupos escondidos ahi daba 0 siempre y
@@ -1365,34 +1459,6 @@ async function run({ url, panels, waitMs = 6000, apiCampaigns = null, progress =
                 hiddenLis: Array.from(d.querySelectorAll('li'))
                     .filter(li => li.style.display === 'none').length,
                 totalLis: d.querySelectorAll('li').length,
-                gridTitle: (d.querySelector('#kick-claimed-inventory h1') || {}).textContent || null,
-                gridHidden: (() => {
-                    const g = d.getElementById('kick-claimed-inventory');
-                    if (!g) return null;
-                    for (let e = g; e && e !== d.body; e = e.parentElement) if (e.style && e.style.display === 'none') return true;
-                    return false;
-                })(),
-                // LA CAJA DE CADA BALDOSA DE LA REJILLA, tal y como queda DECLARADA.
-                //
-                // jsdom no hace layout, asi que no hay alturas de verdad que devolver y
-                // preguntarselas seria inventarselas. Lo que si es cierto es lo que el
-                // script escribio: la proporcion del recuadro y si la imagen esta o no en
-                // el flujo —que son las dos cosas que decidian la altura cuando la baldosa
-                // del cofre salia mas alta que las de drop, el 2026-09-17—.
-                // El cofre en curso lleva <video> en vez de <img> desde el 2026-10-23, y
-                // cuenta igual: es la misma caja.
-                cajasRejilla: Array.from(d.querySelectorAll('#kick-claimed-inventory img, #kick-claimed-inventory video')).map(img => {
-                    const recuadro = img.parentElement;
-                    const tarjeta = recuadro && recuadro.parentElement;
-                    return {
-                        cofre: !!(tarjeta && tarjeta.id === 'kick-daily-chest-card'),
-                        proporcion: recuadro ? (recuadro.style.aspectRatio || '') : '',
-                        // `true` = la imagen no puede empujar el alto de su recuadro.
-                        fueraDelFlujo: img.style.position === 'absolute',
-                        alto: img.style.height || '',
-                        ajuste: img.style.objectFit || ''
-                    };
-                }),
                 // LOS BOTONES DE CABECERA LLEVADOS AL PIE. Una entrada por "Más detalles":
                 // lo que queda en su pie (texto, si es clon nuestro, clases de breakpoint)
                 // y si la cabecera de su tarjeta quedo con `lg:hidden`. `repintarPie()`
@@ -1496,4 +1562,4 @@ async function run({ url, panels, waitMs = 6000, apiCampaigns = null, progress =
     });
 }
 
-module.exports = { run, readFixture, panelesDeVolcado };
+module.exports = { run, readFixture, panelesDeVolcado, gruposDeFixture };

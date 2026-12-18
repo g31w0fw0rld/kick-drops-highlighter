@@ -14,6 +14,9 @@ más. Los títulos de sección (raya, título, raya) se quedan en el código y s
 En el mismo cambio la sangría del script pasó de cuatro espacios a un tabulador, que ahorró otros
 93 KB sin quitar nada.
 
+La numeración tiene huecos desde el 2026-12-17: al retirar la rejilla de reclamados se
+quitaron las notas del código que se fue con ella (la lista, en la nota 256).
+
 ## Nota 1
 
 Junto a: `` const KICK_CHALLENGES_URL = 'https://web.kick.com/api/v1/gamification/challenges'; ``
@@ -1665,13 +1668,18 @@ que una cerrada no puede estar en abiertas por mucho que el juego se llame
 igual en las dos.
 
 Dos salidas antes de comparar:
-  · Reclamados no lista ninguno de los tres estados —son las recompensas que ya
-    recogiste, agrupadas por juego—, asi que ahi la respuesta es no siempre.
-    Sin esto, estando en reclamados el clic se quedaba enfocando el grupo del
-    mismo juego en vez de llevarte a la campaña.
+  · Una pagina que no se marca (_seMarca falso) no lista campañas, asi que ahi
+    la respuesta es no siempre. Empezo siendo la guarda de Reclamados —las
+    recompensas que ya recogiste, agrupadas por juego—: sin ella, estando ahi
+    el clic se quedaba enfocando el grupo del mismo juego en vez de llevarte a
+    la campaña. Al retirarse esa pestaña (2026-12-17, nota 256) la guarda paso
+    a ser esta, que cubre lo mismo y ademas el Resumen y el Inventario del
+    Centro de recompensas, y cualquier pestaña que el script no conozca.
   · Sin estado de ruta (_routeStatus a null) es el DOM VIEJO, donde las tres
-    secciones convivian en /drops/all-campaigns: ahi cualquier campaña puede
-    estar en la pagina y la busqueda por nombre sigue valiendo como hasta hoy.
+    secciones convivian en /drops/all-campaigns, o Drops del Centro de
+    recompensas, donde vuelven a convivir: ahi cualquier campaña puede estar
+    en la pagina. En el Centro, lo que separa una cerrada de una abierta del
+    mismo juego es el estado del grupo (ver _findPageNodeByCampaignName).
 ```
 
 ## Nota 61
@@ -1846,7 +1854,7 @@ viene a hacer.
 
 ## Nota 67
 
-Junto a: `` if (status === 'expired' && _progressInventoryReady && ``
+Junto a: `` if (status === 'expired' && !_enHub() && _progressInventoryReady && ``
 
 ```text
 Y una CERRADA que ya reclamaste tampoco entra, porque la pagina no
@@ -1872,6 +1880,12 @@ arranque, cuando todavia no consta nada como reclamado.
 Y solo en cerradas. Una abierta con todo reclamado sigue abierta y la
 pagina la sigue listando, asi que esconderla seria perder una fila que
 si esta delante.
+
+Y solo fuera del Centro de recompensas (2026-12-17). Alli no hay
+Reclamados, y Drops con «Caducado» trae tambien las cobradas enteras:
+CS2 MAJOR 2026 salia ese dia con sus tres baldosas en «Pedido». La
+misma razon de arriba —el panel no inventa filas ni esconde las que la
+pagina tiene— pide ahora listarla.
 ```
 
 ## Nota 68
@@ -2021,287 +2035,6 @@ DOS CUIDADOS, y el segundo ya nos costo un rato una vez:
    generar con `takeRecords()` —que es lo unico que corta el bucle de verdad,
    porque el callback es asincrono y nuestras propias mutaciones ya estan en la
    cola cuando volvemos—.
-```
-
-## Nota 74
-
-Junto a: `` if (!_routeStatus() && !_isClaimedPage()) return; ``
-
-```text
-Y RECLAMADOS TAMBIEN, que es donde mas duele.
-
-Esto decia «en reclamados el trabajo es otro y volver a escanear no
-repondria nada», y la primera mitad es cierta —ahi no se marca, se pinta la
-rejilla— pero la conclusion no: el trabajo es otro, no es ninguno. Y esa
-pestaña es la que peor lo lleva, porque nuestra rejilla SUSTITUYE a la lista
-de Kick: si un repintado se la lleva, no queda ni lo nuestro ni lo suyo.
-
-El reintento de `_renderClaimedInventorySoon` no cubre esto: se para en
-cuanto ve la rejilla puesta —y hace bien, si no seguiria sondeando para
-siempre—, asi que un repintado POSTERIOR le llega cuando ya no hay nadie
-mirando. Eso encaja con las dos mitades del reporte del 2026-09-04: si el
-repintado llega antes de que la rejilla se pinte, solo se nota la espera;
-si llega despues, la rejilla se va y no vuelve.
-```
-
-## Nota 75
-
-Junto a: `` const DAILY_CHEST_IDLE_URL = 'https://static.kick.com/rewards/daily-rewards/idle'; ``
-
-```text
-EL COFRE DIARIO COMO UNA BALDOSA MAS (2026-08-22)
-
-La recompensa diaria de Kick no es un drop y no sale en /drops: vive en el cofre
-de la barra de arriba y en `/api/v1/gamification/challenges`. Asi que lo unico
-que hablaba de ella era la fila de la pestaña 🔔, y ahi solo cabe una frase.
-Aqui se le hace una tarjeta con la misma forma que las de la rejilla, para ver
-de un vistazo lo que falta y —cuando ya se puede— cobrarla sin ir a buscar el
-cofre de la barra.
-
-Va SOLO con la casilla de reclamados marcada, que es la misma que enciende la
-reclamacion automatica: sin ella el script no reclama nada, asi que una tarjeta
-que promete "se reclama solo" o que ofrece un boton de reclamar seria mentira.
-
-La imagen es EL VIDEO DEL COFRE que pinta Kick en su modal, el mismo que el de
-los cofres de evento (ver _eventChestCards). Hasta el 2026-10-23 era un data:
-URI incrustado —un fotograma del cofre a 288 px— porque entonces no se conocia
-URL estable: el cofre solo se veia como <video> dentro del boton de la barra.
-Ahora la API la da en `animations.idle_url`, y con ella, si Kick le cambia la
-cara al cofre diario, la baldosa la cambia sola sin tocar el codigo.
-`DAILY_CHEST_IDLE_URL` es la que traia la API ese dia, para el reto que no la
-trajera.
-```
-
-## Nota 76
-
-Junto a: `` function _dailyChestCard() { ``
-
-```text
-Los tres estados de la tarjeta son los tres de la API (el detalle de cada uno,
-en _dailyReminderState):
-
-  in_progress  lo que falta POR VER, que NO es una cuenta atras de reloj: el
-               dato solo se mueve cuando se vuelve a pedir /challenges, asi que
-               un reloj aqui iria inventando minutos. Debajo, que se reclama
-               solo al llegar al final.
-  claimable    boton. Abre el cofre y pulsa su primario, y —al contrario que el
-               automatico— deja el modal abierto: el resultado de Kick es lo
-               que se quiere ver cuando se ha pedido a mano.
-  claimed      como las demas baldosas: la ✓ y el cuando. Y aqui el "cuando" si
-               existe, que `claimed_at` lo trae —al contrario que los drops,
-               donde esa linea sale vacia—; y la imagen pasa a ser lo que toco
-               (`winner.card_url`, o `thumbnail_url` si no hay carta) cuando viene.
-
-Un status desconocido no pinta nada, igual que no avisa: uno nuevo —un "perdido"
-para el dia que se cierra sin cobrar— caeria por descarte en in_progress y la
-tarjeta prometeria un reclamo automatico que no va a pasar.
-
-Y NO depende de la casilla. Dependia, y con motivo: la cara de «en curso»
-prometia que se reclamaria solo, y eso solo es verdad con la casilla puesta. Pero
-atar la BALDOSA a esa promesa escondia ademas los minutos que faltan, el estado
-del reto y el boton de cobrar a mano, que no tienen nada que ver con reclamar
-automaticamente y valen igual con la casilla quitada. Ahora se condiciona solo la
-frase, que es lo unico que la casilla puede desmentir (2026-08-27).
-```
-
-## Nota 77
-
-Junto a: `` function _eventChestCards() { ``
-
-```text
-LOS COFRES DE EVENTO, UNA BALDOSA CADA UNO (2026-10-23).
-
-El primero fue el «Trick or Treat» de Halloween: 180 minutos al dia en vez de
-60, del 24 de octubre al 1 de noviembre, con su propio cofre en el modal. Es la
-misma clase de reto que el diario (ver _eventWatchChallenges), asi que lleva la
-misma baldosa con sus tres caras, y cambian tres cosas:
-
-  · el NOMBRE es el que da Kick (`name`), que su propio modal tampoco traduce:
-    en español dice «Trick or Treat» igual. Un evento no se puede traducir de
-    antemano, y un «Cofre de evento» generico no diria cual es.
-  · el id lleva el del reto, por si un dia coinciden dos eventos.
-
-La IMAGEN no cambia respecto al diario: los dos llevan el video del cofre que
-pinta Kick en su modal, sacado de la `animations.idle_url` de la API, y NO un
-data: URI, a proposito: asi el cofre de Navidad —o cualquier otro que venga—
-sale con su imagen sin tocar el codigo. Se probo a incrustar el de Halloween y
-se descarto el mismo dia (2026-10-23) por eso: cada evento nuevo pediria un
-bump. En el CDN no hay version en imagen fija (idle.png, .jpg y .webp dan 404,
-y el .gif pesa 3 MB), asi que va como <video> mudo en bucle, igual que en Kick.
-```
-
-## Nota 78
-
-Junto a: `` const ends = Date.parse((c.window && c.window.ends_at) || ''); ``
-
-```text
-VENTANA YA CERRADA: no se pinta nada, este cobrado o no.
-
-La baldosa es la recompensa DE HOY, no un historial. Pasada la hora de
-cierre, lo que queda en memoria es el reto de AYER, y en el estado
-`claimed` eso significa enseñar su ✓ y la carta que tocó ayer dentro de la
-pestaña de hoy: un dato viejo con aspecto de dato de hoy. Antes este corte
-solo miraba los estados sin cobrar, y ahi el reto viejo se colaba.
-
-Lo normal es que el hueco dure lo que tarda el relevo en traer el reto
-nuevo —unos segundos—. Y si el servidor no ha rotado todavia, un hueco es
-mejor que la carta de ayer: la de hoy la trae el propio relevo cuando
-llegue, o la recarga de los 15 minutos.
-```
-
-## Nota 79
-
-Junto a: `` if (!claimed && !claimable) { ``
-
-```text
-LA BALDOSA ABRE EL MODAL DEL COFRE SIEMPRE, este el reto como este.
-
-El clic estuvo atado a `!claimed && !claimable` porque se penso como la
-fila de progreso que es mientras acumulas: el aviso con lo que falta y un
-modal que enseña la cuenta atras. Pero el modal de Kick no habla solo de
-eso —con el dia ya cobrado dice cuando se reinicia y como va la racha— y
-esa es informacion que se quiere mirar igual, o mas.
-
-Una baldosa que respondia al clic hasta el minuto 60 y dejaba de hacerlo
-justo despues no se lee como «ya no hay nada que ver»: se lee como que se
-rompio. Pedido el 2026-09-12.
-
-El clic NO reclama en ningun estado: solo abre. Cobrar es el boton del pie,
-que solo existe cuando de verdad se puede, y el `closest('button, a')` de
-aqui lo respeta.
-
-`_openDailyRewardModal` no depende del estado —busca el boton del cofre y
-lo pulsa, y si no lo encuentra abre el menu de la cuenta, que es donde vive
-en movil—, asi que no hubo que tocarla.
-
-El `title` si se queda solo en curso: es el unico estado en el que hay
-tiempo restante que decir. Con el cobrado, la ✓ y el «hace N horas» ya
-cuentan lo que hay.
-```
-
-## Nota 80
-
-Junto a: `` function _cuadroDeImagen(ajuste) { ``
-
-```text
-EL RECUADRO CUADRADO DE UNA BALDOSA, con su imagen dentro y FUERA DEL FLUJO.
-
-`aspect-square` por si sola NO basta, y por eso la baldosa del cofre salia con
-otra altura que las de los drops. El recuadro es hijo de un flex en columna, asi
-que lleva `min-height: auto`: no puede quedar mas bajo que su contenido. Y su
-contenido era la propia <img> con `h-full`, que contra una altura indefinida se
-resuelve en `auto` —o sea, la altura NATURAL de la imagen escalada al ancho—.
-
-Con una imagen cuadrada las dos cuentas dan lo mismo y no se notaba. Con una que
-no lo es, manda la imagen y la proporcion se pierde, y son justo las dos del
-cofre: el cofre mide 288x231 (mas ancho que alto, medido sobre el data: URI) y
-la carta que toca viene mas alta que ancha. Las de recompensa de Kick si son
-cuadradas, que es por lo que esto solo se veia en una baldosa.
-
-Sacando la <img> del flujo (`position: absolute`) el recuadro se queda sin
-contenido que lo empuje, asi que manda la proporcion y TODAS las baldosas miden
-lo mismo. Lo que no llena se queda centrado, que es lo que hace `object-fit` por
-su cuenta: no hay que centrarlo a mano.
-
-La geometria va en `style` ademas de en las clases, y no es cinturon y tirantes:
-estas son utilidades de Tailwind y solo existen si el CSS de Kick las trae
-compiladas —el fichero ya cuenta con eso en otros sitios, ver W_SURFACE—. El
-aspecto puede depender de eso; que las baldosas midan lo mismo, no.
-```
-
-## Nota 81
-
-Junto a: `` let reclamadoSection = null; ``
-
-```text
-Donde insertar nuestra rejilla. El DOM viejo tenia una seccion con un
-<h1> "Reclamado"/"Claimed" y se colgaba de ahi.
-
-En el DOM nuevo esa seccion no existe: la pestaña ENTERA es lo
-reclamado y su unico <h1> dice "Drops". Asi que el ancla pasa a ser el
-ultimo grupo de juego, y la rejilla entra detras de el —o sea, al final
-de la lista, que es donde estaba antes—.
-
-La comprobacion de pestaña oculta empieza en el PADRE del grupo, no en
-el grupo: hay que dejar fuera los grupos del panel escondido de otra
-pestaña, pero NO los que acabamos de esconder nosotros con la casilla de
-"ocultar reclamados". Mirando el grupo tambien a si mismo, en cuanto se
-ocultaba el ultimo se quedaba sin ancla y la rejilla no se re-pintaba.
-```
-
-## Nota 82
-
-Junto a: `` _hideKickClaimedBlocks(); ``
-
-```text
-Y AHORA se esconde lo de Kick, no antes. El ocultado vivia en el barrido de
-cleanInventory, que corre en su propio intervalo y decidia por su cuenta: si
-la rejilla no llegaba a pintarse —sin token no hay /drops/progress, y sin
-progress no se sabe que tienes— escondia la lista de Kick igual y la pestaña
-se quedaba EN BLANCO, sin lo suyo y sin lo nuestro. Se ve al entrar desde
-campañas o proximas.
-
-Atarlo a este punto lo hace imposible por construccion: lo unico que puede
-esconder la lista de Kick es haber terminado de pintar la nuestra, y esta
-linea solo se alcanza con la seccion ya insertada.
-```
-
-## Nota 83
-
-Junto a: `` function _hideKickClaimedBlocks() { ``
-
-```text
-Esconde los grupos de Kick de la pestaña de reclamados, dejando fuera lo nuestro.
-Marca lo que esconde para poder devolverlo: si la rejilla desaparece en un
-repintado posterior, hay que enseñar otra vez lo de Kick en vez de dejar la
-pestaña vacia.
-El barrido va por TODO el <main> a proposito, y lo que impide que apague la
-pestaña equivocada es la guarda de arriba, no un acotado.
-
-Se probo acotarlo al contenedor donde entra la rejilla y esta mal: en el DOM
-nuevo cada grupo de juego vive en su propio envoltorio, asi que ahi dentro solo
-hay UNO —la pestaña de reclamados trae dos— y los demas se quedarian a la vista
-al lado de nuestra rejilla, que es la lista duplicada que esto viene a evitar.
-El riesgo que se queria cubrir —apagar los bloques de la pestaña que este
-delante, y dejarla en blanco— lo cierra `_claimedTabIsFront`: cuando la URL y
-la barra dicen las dos «reclamados», lo que esta delante es esto.
-```
-
-## Nota 84
-
-Junto a: `` function _hideKickClaimedFilters() { ``
-
-```text
-Y con ellos los filtros por juego de Kick (All / Rust / PUBG…). Aqui ya no
-filtran nada: lo que recortaban eran los bloques que acabamos de esconder, asi
-que pulsarlos no cambia nada de lo que se ve —y encima el que este marcado
-sugiere que la rejilla esta filtrada, cuando la rejilla los ignora—.
-
-Solo en reclamados: en cerradas los bloques de Kick se quedan, asi que alli sus
-filtros siguen sirviendo y no se tocan. La guarda de arriba es la que lo asegura.
-
-Se reconocen por su FORMA —un grupo de radios de Radix— y no por su texto, que
-son nombres de juego: cambian con tu cuenta, y «All» esta traducido.
-```
-
-## Nota 85
-
-Junto a: `` function _tearDownClaimedGrid() { ``
-
-```text
-RECOGER LO QUE DEJO PUESTO LA REJILLA. Se llama al cambiar de pestaña, antes
-de ponerse con la nueva.
-
-Hace falta porque nuestra seccion no la gestiona React: es un hijo mas del
-contenedor que Kick reutiliza entre pestañas, y al cambiar de pestaña React
-reemplaza SUS hijos y deja donde estaban los ajenos. Asi que la rejilla de
-reclamados se quedaba colgando debajo del contenido de cerradas —reportado el
-2026-08-22 haciendo reclamados → cerradas → reclamados—, y con ella el
-`display:none` de los bloques que habiamos escondido, que es lo que dejaba la
-pestaña siguiente en blanco.
-
-No vale con esconderla: la pestaña de reclamados la vuelve a pintar entera en
-cuanto se llega, asi que lo que se quede aqui solo puede duplicarse.
 ```
 
 ## Nota 86
@@ -2836,26 +2569,6 @@ Asi que el barrido se muere al salir de su pestaña, que es la unica lectura
 coherente: sus ordenes describian la pagina que ya no tienes delante.
 ```
 
-## Nota 104
-
-Junto a: `` const isTrophyCase = _isClaimedPage() && ``
-
-```text
-La pestaña /drops/claimed es, ENTERA, lo ya reclamado: no trae ni
-barras de progreso ni boton de reclamar, asi que el estado no se
-puede leer <li> a <li> como en el inventario viejo —donde lo en
-curso y lo ya cobrado convivian—. Aqui no hay nada que distinguir:
-se esconde el bloque entero de Kick y en su sitio queda nuestra
-rejilla, que es la que ademas dice cuando conseguiste cada cosa. Se
-detecta por la AUSENCIA de barras, no por texto, para no depender del
-idioma.
-Las barras que cuentan son las de KICK. La baldosa del cofre trae la
-suya desde el 2026-08-22, y sin descontarla la pestaña de reclamados
-dejaria de parecer el escaparate en cuanto el cofre estuviera a medias:
-el barrido se pondria a leer estados <li> a <li> donde no hay ninguno
-que leer, y a esconder por su cuenta lo que ya gestiona la rejilla.
-```
-
 ## Nota 105
 
 Junto a: `` const dropItems = container.querySelectorAll('li'); ``
@@ -3062,31 +2775,6 @@ Ahora se cobran en fila y de uno en uno:
     habilitados habia al abrir.
 ```
 
-## Nota 113
-
-Junto a: `` function _claimDailyRewardNow(reto) { ``
-
-```text
-Reclamar el cofre A MANO, desde el boton de su tarjeta en la rejilla.
-
-Comparte los dos pasos con _checkDailyReward —abrir el cofre, pulsar su
-primario— y se separa en las dos cosas que cambian cuando lo pide una persona:
-
-  · no exige el video de "disponible". Ese video vive en el cofre de la barra,
-    y el guard esta ahi para no abrir el modal en cada vuelta del intervalo. Un
-    clic no se repite en bucle, y quien lo da ya ha visto en la tarjeta que se
-    puede cobrar.
-  · NO cierra el modal. El automatico lo cierra porque nadie lo esta mirando;
-    este lo deja abierto porque el resultado de Kick —lo que te ha tocado— es
-    justamente lo que se ha pedido al pulsar.
-
-Devuelve si arranco la secuencia, para que el boton pueda volver a encenderse
-cuando no habia cofre que abrir en la pagina.
-
-`reto` es el cofre de la baldosa que se ha pulsado —el diario o uno de evento—,
-y se pulsa SU boton del carrusel, no el primero (ver _botonDelReto).
-```
-
 ## Nota 114
 
 Junto a: `` const KICK_ACCOUNT_BTN = 'button[data-testid="navbar-account"]'; ``
@@ -3179,80 +2867,9 @@ vez que lleguen los retos. Si el cobro es de hace un momento y la caja aun no
 ha llegado, se reintenta una sola vez.
 ```
 
-## Nota 117
-
-Junto a: `` function _claimedPageWork() { ``
-
-```text
-=============================================
-CICLO DE VIDA / INICIALIZACION
-=============================================
-
-AQUI NO HAY CARTEL QUE TAPE LA PAGINA (quitado el 2026-08-11).
-
-Mientras escaneaba se levantaba un velo negro a pantalla completa con un
-"Buscando drops..." en el centro. Sobraba: el panel ya lo dice —el cartel
-naranja "Buscando..." y las cuentas de las solapas— y lo dice sin bloquear
-nada, asi que el velo solo impedia usar la pagina durante unos segundos, y en
-el peor caso los 10 intentos enteros.
-
-Corria en campañas, proximas y cerradas. En reclamados no: esa pestaña va por
-_claimedPageWork y nunca lo levantaba, asi que ahi no habia nada que quitar.
-
-Con el se fue `_loadingOverlay`, que ademas de ser el nodo hacia de bandera en
-la espera del cofre (`_dropsReviewInProgress || _loadingOverlay`). Ahi era
-redundante y por eso la espera sigue igual de firme: `waitForDropsFunction`
-pone `_dropsReviewInProgress` a true ANTES de arrancar el escaneo y solo lo
-baja `_finishDropsReview`, o sea que la ventana del escaneo ya estaba dentro
-de la de la revision, que dura mas.
-
-El trabajo propio de la pestaña de reclamados: auto-claim de lo que quede y
-nuestra rejilla. Se llama al final del recorrido y tambien cuando el recorrido
-no se puede hacer, para no dejar la pagina sin nada.
-```
-
-## Nota 118
-
-Junto a: `` const CLAIMED_GRID_TRIES = 12; ``
-
-```text
-La rejilla necesita DOS cosas que llegan cuando quieren: la respuesta de
-/drops/progress y un grupo de Kick del que colgarse. Antes se intentaba UNA
-vez a los 3 s: si al volver de campañas la SPA todavia no habia montado el
-panel de reclamados —lo normal— _renderClaimedInventory no encontraba ancla,
-se rendia en silencio y la rejilla no aparecia nunca. Ahora se reintenta
-hasta que esta, que es la unica señal fiable de que se pudo pintar.
-UN SEGUNDO POR VUELTA, y no se baja. Se probo afinarlo a 300 ms para que la
-rejilla apareciera antes, y esta mal: cuando el dato todavia no ha llegado, cada
-vuelta de este sondeo PIDE el inventario a Kick, asi que afinarlo sube de 12
-peticiones posibles a 40 por cada vuelta a la pestaña. La espera se arregla por
-el otro lado —el observer repone la rejilla en cuanto React repinta, ver
-_startRepaintObserver— y no machacando su API.
-```
-
-## Nota 119
-
-Junto a: `` if (!_isClaimedPage()) return; ``
-
-```text
-DOS MOTIVOS PARA NO PINTAR, Y SOLO UNO ES DEFINITIVO.
-
-`_claimedTabIsFront()` dice `false` tanto porque te fuiste de reclamados
-como porque la barra de Kick todavia no se ha puesto al dia —la URL cambia
-y el `data-state="active"` la sigue un instante despues—. Trataba los dos
-igual, con un `return` sin reintento, asi que caer en esa rendija dejaba la
-rejilla sin pintar PARA SIEMPRE. Reportado el 2026-09-04 volviendo a
-reclamados desde otra pestaña: «tarda en repintar o no lo hace», y son los
-dos sintomas de esto —cuando la barra llega a tiempo solo se nota la
-espera, y cuando no llega, no vuelve—.
-
-Asi que la URL es la que cancela, que es la fuente que de verdad dice en
-que pestaña estas; el desacuerdo de la barra solo pospone.
-```
-
 ## Nota 120
 
-Junto a: `` const tab = _isClaimedPage() ? 'claimed' ``
+Junto a: `` const tab = _isComingSoonPage() ? 'comingSoon' ``
 
 ```text
 ---------------------------------------------
@@ -3552,21 +3169,6 @@ y las claves descartadas solo se borraban con los botones de reinicio.
 Lo unico que vaciaba las notificaciones era el reset por cambio de
 @version: de golpe y solo si habia release. Ahora se acotan al leer y
 al escribir, asi que el limite se aplica siempre.
-```
-
-## Nota 134
-
-Junto a: `` if (_dropsScanDone || (_isClaimedPage() && (_apiDataReady || _apiFallo))) { ``
-
-```text
-En RECLAMADOS no hay escaneo de pagina que esperar: esa pestaña no se
-escanea (va por _claimedPageWork), su panel se llena entero de la API y la
-rejilla se pinta por su cuenta. Como `_dropsScanDone` solo lo levanta el
-escaneo, ahi se quedaba en false para siempre y el cartel naranja no se
-iba nunca: «Buscando...» eterno con el inventario ya pintado detras.
-Reportado el 2026-08-22. Aqui lo que decide es la API, que es lo unico
-que de verdad falta por llegar.
-Y si la API se dio por perdida tampoco: ya no va a llegar, y lo dice su aviso.
 ```
 
 ## Nota 135
@@ -4103,33 +3705,6 @@ ese viene a null tambien cuando lo silenciaste con la ×, y entonces el dia
 siguiente se quedaria sin despertador.
 ```
 
-## Nota 175
-
-Junto a: `` _renderClaimedInventorySoon(); ``
-
-```text
-Y se repinta la rejilla YA. El barrido de arriba no enseña
-nada por si mismo —en esta pestaña `doHide` va a false, que es
-lo que la deja ser un escaparate— y lo unico que esconde los
-bloques de Kick es haber terminado de pintar la nuestra, que
-sin esto no vuelve a pasar hasta que el barrido agota sus 15
-intentos (9 s) o hasta recargar. Reportado el 2026-08-22:
-marcar la casilla aqui no cambiaba nada hasta refrescar.
-```
-
-## Nota 176
-
-Junto a: `` _restoreCheckboxHidden(); ``
-
-```text
-Quitarla ya no recarga, igual que en campañas y en el inventario
-de Twitch. Vuelve lo que el barrido escondio —solo cuando la
-pestaña traia barras: con el escaparate de hoy no esconde nada—,
-un barrido en marcha deja de reclamar en su siguiente vuelta
-(ver `modo` en cleanInventory), y la rejilla se repinta para
-quitar del cofre el «se reclama solo», que ya no es verdad.
-```
-
 ## Nota 177
 
 Junto a: `` _dropsReviewInProgress = true; ``
@@ -4260,7 +3835,7 @@ equivocada.
 
 ## Nota 187
 
-Junto a: `` function _findPageNodeByCampaignName(name) { ``
+Junto a: `` function _findPageNodeByCampaignName(name, status) { ``
 
 ```text
 Busca en la pagina el encabezado que se llama EXACTAMENTE asi. Sirve para las
@@ -4448,20 +4023,6 @@ tarjetas de sub-campaña, y aunque processCampaignNode las descarta, es
 mejor no depender de ese descarte para no duplicar tarjetas del panel.
 ```
 
-## Nota 201
-
-Junto a: `` if (_isClaimedPage()) return; ``
-
-```text
-Y nada de la pestaña de reclamados. Ahi no hay campañas que clasificar
-—todo lo que se ve es lo ya conseguido— pero SI hay tarjetas con la
-misma forma que las de campañas. Si el escaneo llega hasta aqui es
-porque el salto a la pestaña de campañas no se completo: la navegacion
-de la SPA puede tardar mas que los 2 s que espera _startDropsPolling.
-Sin este corte, esas campañas ya cerradas se pintan de verde como
-ABIERTAS y encima levantan la alarma de "campaña nueva".
-```
-
 ## Nota 202
 
 Junto a: `` if (_isNewCampaignCard(node)) return; ``
@@ -4557,20 +4118,6 @@ apilaban peticiones repetidas. Una forzada (tras reclamar) que llega con otra en
 vuelo no se pierde: se lanza al volver la que habia, que puede ser de antes.
 ```
 
-## Nota 209
-
-Junto a: `` if (!force && _claimedInventoryReady) { ``
-
-```text
-If interceptor already captured the data, just render.
-`force` se salta este atajo: despues de reclamar, lo que tenemos guardado
-dice justo lo contrario de lo que acaba de pasar (ver _scheduleProgressRefetch).
-Basta con que el dato haya llegado: cero reclamados es una respuesta
-valida, no un dato que falte (ver el corte de _renderClaimedInventory).
-Exigiendo ademas que hubiera alguno, una cuenta sin nada cobrado repetia
-la peticion en cada vuelta del reintento.
-```
-
 ## Nota 210
 
 Junto a: `` function _ensureProgressData(attempt = 0) { ``
@@ -4582,108 +4129,6 @@ sin ella no se puede saber que drops estan ya reclamados. El token lo captura
 el interceptor de la primera peticion autenticada de Kick, que puede no haber
 ocurrido todavia: por eso reintenta unas cuantas veces antes de rendirse. Si
 nunca llega, no pasa nada visible — los badges se quedan sin marcas.
-```
-
-## Nota 211
-
-Junto a: `` const won = (claimed && c.winner && (c.winner.card_url || c.winner.thumbnail_url)) || ''; ``
-
-```text
-La carta, o la miniatura si no hay carta. El cofre diario reparte emotes con
-su carta (`card_url`) y su escudo (`thumbnail_url`), y se prefiere la carta,
-que es lo que enseña Kick. El de evento no: el «Trick or Treat» cobrado el
-2026-10-23 traia `card_url: ""` y la imagen solo en `thumbnail_url`
-(content.kick.com/public/rewards/thumbnails/…), y sin este respaldo la baldosa
-seguia enseñando el cofre despues de cobrarlo.
-```
-
-## Nota 212
-
-Junto a: `` const { caja: imgWrapper, img } = _cuadroDeImagen('contain'); ``
-
-```text
-LAS DOS VAN ENTERAS (`contain`), y desde el 2026-09-17 tambien la carta que
-toca. El cofre ya iba asi porque lleva su propio margen negro; la carta iba
-recortada (`cover`) por parecerse a las de recompensa, y no se parece: las
-de Kick son cuadradas de origen y la carta viene mas alta que ancha, asi que
-recortarla en un cuadro le corta arriba y abajo justo el marco y el nombre,
-que es lo unico que dice cual te toco.
-```
-
-## Nota 213
-
-Junto a: `` if (!claimed && !claimable) { ``
-
-```text
-LA BARRA DE PROGRESO, con el marcado exacto de Kick (verificado en
-docs/dom-campaigns-progress-2026-08.html): al fondo del recuadro de la
-imagen y a caballo de su borde con `translate-y-1/2`, que es donde la pone
-el en sus baldosas de drop. Se copia su forma en vez de inventar una para
-que la baldosa del cofre se lea como una mas de la pagina y no como un
-parche encima.
-
-Solo mientras se acumula. Cumplido el tiempo, lo que hay que mirar es el
-boton de cobrar, y una barra al 100% al lado solo le quita sitio.
-```
-
-## Nota 214
-
-Junto a: `` const existing = document.getElementById('kick-claimed-inventory'); ``
-
-```text
-NO se sale por «cero drops reclamados»: desde que el cofre diario es una
-baldosa mas, la rejilla puede tener algo que enseñar sin un solo drop
-cobrado —una cuenta nueva, o cualquiera antes de su primer reclamo—.
-Quien decide si hay contenido es el corte de mas abajo, que cuenta las dos
-cosas. Reportado el 2026-08-22: con la pestaña vacia el cofre no aparecia.
-```
-
-## Nota 215
-
-Junto a: `` const chestCards = [_dailyChestCard(), ..._eventChestCards()].filter(Boolean); ``
-
-```text
-La tarjeta del cofre diario, si toca. Se pide ANTES del corte de "no hay
-nada reclamado" porque cuenta como contenido: con la casilla marcada lo de
-Kick se esconde, y salir aqui dejaria la pestaña en blanco teniendo algo
-que enseñar.
-Detras, los de evento: el diario se queda donde estaba, a la cabeza.
-```
-
-## Nota 216
-
-Junto a: `` if (!reclamadoSection) { ``
-
-```text
-Y con CERO reclamados no hay ningun grupo del que colgarse: la pestaña
-trae solo el estado vacio de Kick («No claimed campaigns yet»). Ese pasa a
-ser el ancla, y se reconoce por `data-testid`, que es la unica marca
-estable de ese bloque —no depende de ninguna clase de Tailwind ni del
-idioma del cartel—.
-```
-
-## Nota 217
-
-Junto a: `` const header = document.createElement('h1'); ``
-
-```text
-Encabezado de la seccion. En el DOM viejo iba comentado a proposito
-porque el <h1> "Reclamado" de Kick quedaba justo encima y lo repetia.
-Ahora ese encabezado no existe —y con la casilla marcada, los bloques de
-Kick se esconden—, asi que sin esto la rejilla aparece sin decir que es:
-una parrilla de imagenes colgando de la nada.
-```
-
-## Nota 218
-
-Junto a: `` _dropsQuery('[data-testid="empty-state-root"]').forEach(vacio => { ``
-
-```text
-Y el estado vacio de Kick, que solo esta ahi cuando no tienes ni un drop
-reclamado. Si hemos llegado hasta aqui es que la rejilla SI tiene algo que
-enseñar —el cofre—, asi que dejarlo pondria un «No claimed campaigns yet»
-a pantalla completa encima de algo que hay, y empujaria la baldosa fuera
-de la vista. Vuelve solo, como todo lo demas, por `data-kick-hidden`.
 ```
 
 ## Nota 219
@@ -4773,15 +4218,13 @@ NO entra: es el nombre de la sub-campaña, que se queda a la vista.
 
 ## Nota 225
 
-Junto a: `` const TIP_SCOPE = '#kick-drops-panel, #kick-claimed-inventory, .kick-drop-page-mark, [data-drop-tooltip-attached], .kick-live-badge'; ``
+Junto a: `` const TIP_SCOPE = '#kick-drops-panel, .kick-drop-page-mark, [data-drop-tooltip-attached], .kick-live-badge'; ``
 
 ```text
 Donde vive un aviso nuestro. El panel es un contenedor; las marcas de
 pagina y las filas de progreso viven dentro del DOM de Kick, asi que van
 por su propia marca. Fuera de esto no se toca nada: un `title` de Kick
 sigue saliendo con la caja del navegador, como hasta ahora.
-`#kick-claimed-inventory` es la rejilla de reclamados: la pintamos nosotros
-entera, asi que sus avisos son nuestros igual que los del panel.
 ```
 
 ## Nota 226
@@ -4841,7 +4284,7 @@ dato tal cual. Ver la nota de LIVE_LISTADO_URL.
 
 ## Nota 230
 
-Junto a: `` function _directoAplica() { ``
+Junto a: `` function _directoAplica(dlg) { ``
 
 ```text
 SOLO EN CAMPAÑAS ABIERTAS (pedido el 2026-10-05). En proximas y cerradas el
@@ -4852,6 +4295,10 @@ cada pestaña es un solo estado. Se pregunta a la barra y luego a la URL, como
 en `_claimedTabIsFront`, por la rendija de cambiar de pestaña sin recargar.
 Ahi el dialogo se queda como lo pinta Kick: sin marcas —una «…» que nunca
 resuelve diria que algo esta pendiente— y sin reordenar.
+
+En el Centro de recompensas (2026-12-17) eso ya no vale: Drops trae los tres
+estados en una lista y la pestaña no dice ninguno. Ahi se pregunta al grupo
+que abrio el dialogo (nota 257), y lo demas sigue igual.
 ```
 
 ## Nota 231
@@ -4896,13 +4343,13 @@ ahi ya no hay closure donde leerlo (ver _tipDynamicText).
 
 ## Nota 234
 
-Junto a: `` const modo = () => ((type === "expired" || type === "claim") && !cleanExpiredInventoryFlag) ? "" : type; ``
+Junto a: `` const modo = () => (type === "claim" && !cleanExpiredInventoryFlag) ? "" : type; ``
 
 ```text
 EL MODO SE LEE EN CADA VUELTA, no se fija al arrancar, por lo mismo que la
 pestaña de abajo: el intervalo vive 9 s y la casilla se puede quitar dentro
 de esa ventana. Con el modo congelado, un barrido lanzado con la casilla
-puesta seguia reclamando —y en reclamados, escondiendo— despues de quitarla.
+puesta seguia reclamando despues de quitarla.
 Degrada a '' y no se para, porque el barrido tambien engancha el tooltip y
 el modal de progreso, que no dependen de la casilla.
 ```
@@ -4919,33 +4366,6 @@ marcada como en curso para siempre —de eso cuelga el cofre, que espera a
 que termine—.
 ```
 
-## Nota 236
-
-Junto a: `` const gridPainted = !!document.getElementById('kick-claimed-inventory'); ``
-
-```text
-En el escaparate, esconder lo de Kick NO se decide aqui. Se decide al
-pintar la rejilla (ver _hideKickClaimedBlocks), que es lo unico que sabe
-si de verdad hay algo con lo que sustituirlo. Aqui se hacia por libre y
-por eso la pestaña se quedaba en blanco cuando la rejilla no llegaba.
-
-Lo que si se hace aqui es lo contrario: si la rejilla ya no esta —un
-repintado que se rindio a mitad—, se devuelve lo de Kick. Este barrido
-corre en un intervalo, asi que es el sitio natural para vigilarlo.
-```
-
-## Nota 237
-
-Junto a: `` if (doHide) { ``
-
-```text
-Hide the whole "Expiró" section (heading + all campaigns under it).
-Kick groups already-expired campaigns under a localized <h1> sibling of the campaigns list.
-Solo existe en el DOM viejo: en el nuevo no hay seccion de expirados
-(el unico <h1> de la pestaña dice "Drops"), asi que esto no encuentra
-nada y se queda como compatibilidad.
-```
-
 ## Nota 238
 
 Junto a: `` if (_isNewCampaignCard(container)) return; ``
@@ -4957,21 +4377,6 @@ panel. En el DOM nuevo la sub-campaña tambien es
 procesaria una vez por si mismo y otra por cada sub-campaña: doce
 botones ❌ en la pagina de Rust, y un "ocultar" con la granularidad
 equivocada. Sus <li> ya entran por el grupo, que los contiene todos.
-```
-
-## Nota 239
-
-Junto a: `` if (!claimBtn || _faltaVincularCuenta(li)) allClaimedOrComplete = false; ``
-
-```text
-Cuenta como completo para esconder SOLO si se puede
-cobrar. Una barra llena sin boton, o con el boton de una
-campaña sin la cuenta vinculada (ver _faltaVincularCuenta),
-es un premio ganado que la casilla no puede cobrar, y
-esconderlo es esconder lo unico que dice que espera.
-Pedido el 2026-10-27 junto con el de Twitch. Uno ya
-pulsado sigue encontrandose (_actionableButtonsIn no mira
-la marca), asi que esto no frena lo de siempre.
 ```
 
 ## Nota 240
@@ -4989,14 +4394,20 @@ como se lee esta en _rewardNameOfLi.
 
 ## Nota 241
 
-Junto a: `` if (!isClaimed && doClaim && enCerradas) { ``
+Junto a: `` if (!isClaimed && doClaim && cerrada) { ``
 
 ```text
 Y EN CERRADAS, SIN BARRA, EL BOTON DECIDE SOLO. Una campaña
 cerrada no se da por perdida: lo que caduca es el progreso y
 no lo que ya te ganaste, que sigue cobrandose desde ahi (ver
-_finishReviewOutsideClaimed). La señal es el `aria-label`, y
-solo esa (ver findClaimButtonNoBar).
+_finishReviewOutsideClaimed). La señal es el `aria-label` o el
+boton primario de Kick (ver findClaimButtonNoBar); en el Centro de
+recompensas es el segundo, porque la etiqueta va traducida
+(«Reclamar recompensa de…»).
+
+Alli tampoco hay pestaña de cerradas: van en la misma lista que las
+abiertas, y la cerrada se reconoce por su grupo (`cerrada`, ver
+_estadoDeGrupo y la nota 253).
 ```
 
 ## Nota 242
@@ -5011,18 +4422,6 @@ La diapositiva del reto `c`, por su video: la `animations.idle_url` de la API
 es el `src` del video del cofre sin el `.webm`. Se mira entre TODOS los videos
 de la diapositiva y no el primero: la del diario lleva antes el de la bateria de
 la racha (`streaks-battery.webm`). -1 si no hay carrusel o no casa ninguna.
-```
-
-## Nota 243
-
-Junto a: `` function _pulsarReclamar(dialog, boton) { ``
-
-```text
-Pulsa un «Reclamar» del carrusel. Si su pie esta oculto, antes trae a la vista
-su diapositiva, para que lo que toca se vea en la diapositiva del cofre que se
-ha cobrado y no en la de otro. El clic no espera a que Kick cambie de pie: cada
-pie es de SU reto —lleva su propia cuenta atras—, asi que el boton oculto cobra
-lo suyo igual. Eso ultimo, pulsar un pie oculto, esta sin ver en el navegador.
 ```
 
 ## Nota 244
@@ -5109,7 +4508,7 @@ veia, y el panel se quedaba en blanco.
 
 ## Nota 250
 
-Junto a: `` if (_isClaimedPage(newPath)) { ``
+Junto a: `` if (_kindOfPath(newPath)) { ``
 
 ```text
 Este camino SI corre: cambiar de pestaña en Kick no siempre recarga la
@@ -5121,6 +4520,9 @@ cerradas entraban por ahi: llegabas a la pestaña y se ejecutaba el
 trabajo del escaparate en vez del escaneo, o sea que no se marcaba
 NADA. Y solo pasaba cambiando de pestaña; entrando por la URL directa
 el arranque hace lo correcto y el fallo no se ve.
+
+La rama de reclamados se fue con la rejilla el 2026-12-17 (nota 256):
+queda el escaneo de lo que es una pestaña conocida, y nada mas.
 ```
 
 ## Nota 251
@@ -5133,4 +4535,225 @@ ciego, sino que lo dispara _finishDropsReview() cuando termina la revision de
 drops (ver waitForDropsFunction / _startDropsPolling).
 El interval periodico cubre la recompensa que se habilita mientras la pagina
 sigue abierta; _checkDailyReward() igual se abstiene si hay una revision en curso.
+```
+
+## Nota 252
+
+Junto a: `` const DROPS_ROUTES = { ``
+
+```text
+EL CENTRO DE RECOMPENSAS (2026-12-17). Kick junto drops, cofres e
+inventario en /rewards-hub, con tres pestañas: Resumen (/rewards-hub,
+los cofres), Inventario (/rewards-hub/inventory) y Drops
+(/rewards-hub/drops). Las rutas viejas de /drops/* siguen contestando
+200, pero el RSC trae un NEXT_REDIRECT y el cliente salta con
+replaceState a /rewards-hub/drops; a todos, con sesion y sin ella, y
+sin un 3xx que se vea en la red.
+
+Por eso fallaba de dos formas a la vez: el @match solo cubria /drops/*,
+asi que entrando por las pestañas nuevas el script ni arrancaba; y
+entrando por una ruta vieja si arrancaba, veia el replaceState y se
+dormia porque la ruta ya no era de /drops.
+
+Las rutas viejas se quedan en la lista a proposito: el salto llega
+despues del arranque, y hasta entonces la ruta es esa. Pero /drops ya
+no es la seccion entera sino solo esa puerta de entrada: lo que se
+clasifica por ruta (_kindOfPath) solo mira /drops; en /rewards-hub
+la pestaña no dice el estado de lo que hay en ella (nota 253), y
+/rewards-hub/inventory no es la rejilla de reclamados de antes.
+```
+
+## Nota 253
+
+Junto a: `` function _estadoDeGrupo(node) { ``
+
+```text
+En el Centro de recompensas, Drops trae abiertas, proximas y cerradas
+en UNA lista, detras de un filtro de Kick (nota 255). La ruta ya no
+dice de que color va cada grupo, y el DOM tampoco lo dice sin idioma:
+el estado solo esta en un `span.sr-only` traducido ("1 drop activo",
+"11 drops expirados") dentro de la pastilla del contador.
+
+Lo dice la API: /drops/campaigns sigue viva, publica, con las tres
+clases de campaña y el mismo formato. Al reconstruir el indice se
+guarda, por nombre de campaña plegado, su estado; aqui se busca cada
+sub-campaña del grupo (los h3) hasta que una case. Es por nombre de
+CAMPAÑA y no de juego porque Kick agrupa por juego Y estado: el Rust
+abierto y el Rust cerrado son dos grupos con el mismo h2, y solo los
+h3 los separan.
+
+Sin API (caida, o aun sin respuesta) se cae a lo que si se ve: un grupo
+con "Participar" (enlace a /category/<slug>/drops) esta abierto; uno
+sin el no se marca, ni verde ni rojo, porque no hay con que saber si
+esta cerrado o es de los que estan por venir.
+```
+
+## Nota 254
+
+Junto a: `` if (!_enHub() || !_isCampaignsPage()) return; ``
+
+```text
+Llegar desde el panel a una campaña que el filtro de Kick esconde: el
+usuario pulsa la tarjeta de una cerrada y en Drops solo estan marcadas
+"Campañas activas". La campaña no esta en el DOM, asi que no hay nada
+a lo que hacer scroll.
+
+Se marca la casilla de su estado en el filtro (nota 255) y el destino
+se vuelve a guardar ANTES del clic: Kick rehace la lista, eso dispara
+un escaneo, y ese escaneo encuentra el destino y hace el scroll. Si la
+casilla ya estaba marcada no se vuelve a guardar, que si no un destino
+que de verdad no esta en la lista se reintentaria en cada escaneo.
+
+Mientras la API no contesta se espera: el grupo que aparezca solo se
+reconoce por ella (nota 253). Se deja el destino guardado y lo recoge
+el escaneo que sigue a la respuesta. Si la API FALLO se marca la
+casilla igual —la tarjeta ya trae su estado y lo que el usuario pidio
+es verla—, pero el scroll no llega: sin API el grupo que sale no se
+puede reconocer.
+```
+
+## Nota 255
+
+Junto a: `` const FILTRO_CASILLA = { active: 0, upcoming: 1, expired: 2 }; ``
+
+```text
+El filtro de Drops en el Centro de recompensas es un popover de Radix
+(el boton lleva aria-haspopup="dialog" y aria-controls aunque este
+cerrado; el icono es svg[data-ds-icon="Filter"]) con dos fieldset: el
+primero, el estado —"Campañas activas", "Muy pronto", "Caducado"—, y
+el segundo, las categorias. Las casillas son de Ark UI: un label con
+data-state checked/unchecked que se conmuta con un clic.
+
+Se busca la casilla por POSICION y no por texto, porque los textos van
+traducidos (en ingles: Active campaigns, Coming soon, Expired). Si el
+primer fieldset no trae exactamente tres casillas no se pulsa nada:
+mejor no hacer scroll que marcar una categoria creyendo que era un
+estado.
+
+Solo se usa al pulsar una tarjeta del panel (decidido con el usuario
+el 2026-12-17): el filtro es suyo y el script no lo cambia por su
+cuenta. Se deja como estaba, cerrado si lo abrio el script, y solo se
+AÑADE una casilla, nunca se quita. El estado del filtro no va en la
+URL ni en localStorage, asi que al recargar Kick vuelve a lo suyo.
+```
+
+## Nota 256
+
+Junto a: `` function cleanInventory(type = "claim", onDone = null) { ``
+
+```text
+LA REJILLA DE RECLAMADOS, RETIRADA (2026-12-17). La pestaña de
+reclamados (/drops/claimed) ya no existe: Kick la cambio por el
+Inventario del Centro de recompensas (/rewards-hub/inventory), una
+rejilla suya con todo lo ganado —drops, recompensas diarias y cajas—
+que lee GET /api/v2/rewards. La del script hacia lo mismo con menos, y
+el usuario decidio retirarla ese mismo dia.
+
+Se fue con ella todo lo que solo servia a esa pestaña:
+- la rejilla (_renderClaimedInventory y su reintento), lo que escondia
+  de Kick para no enseñar lo mismo dos veces, y su recogida al cambiar
+  de pestaña;
+- la baldosa del cofre diario y las de los cofres de evento y semanal,
+  con su boton de cobrar a mano (_claimDailyRewardNow). Kick enseña
+  ahora esos cofres como tarjetas en el Resumen;
+- el modo "expired" de este barrido, que ademas de reclamar escondia lo
+  ya cobrado en esa pestaña: la seccion «Expiro», cada drop pedido y el
+  grupo entero cuando no quedaba nada.
+
+Se queda lo que comparten las demas pestañas: la peticion a
+/drops/progress (ahora _fetchDropsProgress; la pagina ya no la pide
+sola), el ocultado de las recompensas cobradas en la lista de campañas
+(_updateClaimedTilesHidden) y este barrido en modo "claim". Las cerradas
+del Centro de recompensas no tienen pestaña: se reconocen por grupo
+(nota 253) para reclamar sin barra como antes en /drops/expired.
+
+Las notas que comentaban el codigo retirado se quitaron de este fichero:
+74 a 85, 104, 113, 117 a 119, 134, 175, 176, 201, 209, 211 a 218, 236,
+237, 239 y 243. Siguen en el historial de git, en el commit de la 1.3.44.
+```
+
+## Nota 257
+
+Junto a: `` function _grupoDelDialogoAbierto(dlg) { ``
+
+```text
+DE QUE GRUPO ES ESTE DIALOGO (2026-12-17). En el Centro de recompensas
+cada grupo de Drops tiene su boton «Detalles», que abre el dialogo de
+canales participantes, y las tres clases de campaña conviven en la
+misma lista. Sin esto el directo se consultaba en todos los dialogos,
+tambien en los de proximas y cerradas, que es justo lo que la nota 230
+quito.
+
+El dialogo es de Radix: su `id` es el `aria-controls` del boton que lo
+abrio (visto ese dia en la pagina: "radix-_r_5k_" en los dos). Asi que
+se busca ese boton, de ahi su grupo, y el estado del grupo sale como el
+color (nota 253): de la API y, sin ella, abierto si trae «Participar».
+Sin boton, o con un boton fuera de un grupo, no se consulta: lo que no
+se sabe de que campaña es no gasta peticiones.
+
+Se compara el atributo en un bucle y no con un selector armado con el
+id, porque CSS.escape no existe en todos los motores y los id de Radix
+llevan caracteres que habria que escapar.
+```
+
+## Nota 258
+
+Junto a: `` function _abrirCofreAMano(reto) { ``
+
+```text
+EL COFRE EN EL CENTRO DE RECOMPENSAS (2026-12-17). Kick saco el cofre
+de la barra de arriba y en escritorio tampoco esta en el menu de la
+cuenta (visto ese dia: el avatar ya no lleva data-testid="navbar-account"
+y el menu no trae la fila del cofre). Los cofres son tarjetas del
+Resumen (/rewards-hub), cada una con su boton.
+
+Asi que en el Centro _abrirModalDelCofre no toma el camino del menu: en
+movil no se ha visto como queda, y si la fila no esta, el reclamo
+automatico abriria el menu de la cuenta en cada vuelta y lo dejaria
+abierto delante del usuario. Mejor no reclamar que eso. Si Kick vuelve
+a poner un boton del cofre en la pagina, el camino directo sigue vivo
+para el clic del usuario.
+
+Y el automatico (_checkDailyReward) no corre en el Centro. No basta con
+que no encuentre boton: ese dia el Resumen tenia los tres cofres ya
+cobrados —un boton «Reclamado» y una imagen del premio, sin video ni el
+icono del cofre—, y como esta una tarjeta cobrable no se ha visto. Si
+trajera el video de static.kick.com/rewards dentro de su boton,
+_findDailyRewardButton lo daria por el cofre de la barra y el
+automatico pulsaria un boton que nadie ha visto. Hasta verlo, quieto.
+
+El clic del usuario en la fila de la racha o en la banda de un cofre
+lleva al Resumen, que es donde Kick enseña ahora lo que antes abria ese
+modal. Y la fila de la racha SIN numero deja de ser un boton en el
+Centro: su ↻ abria el modal para que la pagina pidiera la racha y
+leerla de la respuesta (nota 171), y ahi no hay modal. El numero llega
+igual si la pagina lo pide sola, que desde noviembre de 2026 es lo
+normal.
+```
+
+## Nota 259
+
+Junto a: `` _onAuthTokenReady = () => { ``
+
+```text
+LA SESION QUE LLEGA TARDE (2026-12-18). En el Centro de recompensas la
+pagina ya no pide /drops/progress: lo pide el script con el Bearer que
+copia de cualquier peticion de Kick (ver el interceptor). Al arrancar,
+_ensureProgressData espera ese token cinco veces cada 2 s y se rinde, y
+hasta ahora capturarlo despues no disparaba nada: el aviso de «sin
+inventario» se quedaba encendido, sin ✓ ni 🎁, con la sesion ahi.
+
+Visto ese dia con una segunda cuenta en el Resumen: la racha y los retos
+leidos —la pagina si los pidio y el interceptor los vio—, el aviso
+encendido y ni una linea de /drops/progress en la consola: ni Non-200,
+ni error, ni «no contesto». O sea que la peticion no llego a salir. Por
+que alli el token llego tarde no se sabe; con la cuenta principal, en
+una carga limpia, llega hacia los 2,7 s. Ojo: «No auth token captured
+yet» NO sale en ese camino —_ensureProgressData no llama a
+_fetchDropsProgress sin token—, asi que su ausencia no descarta nada.
+
+Ahora la primera captura del token avisa (_onAuthTokenReady) y, si el
+inventario no esta, se pide. Solo la primera: un token que cambia no
+vuelve a pedir nada, y si la peticion ya esta en vuelo,
+_fetchDropsProgress no la duplica.
 ```
